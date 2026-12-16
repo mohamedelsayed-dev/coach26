@@ -16,8 +16,12 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var q = JavaScriptBridge.eval("window.location.search", true)
 		if q is String and str(q).contains("dev=match"):
-			Career.new_career("ahly")
+			Career.new_career("ahly", "يوسف شريف", "FW")
 			_start_match("play")
+			return
+		if q is String and str(q).contains("dev=hub"):
+			Career.new_career("ahly", "يوسف شريف", "FW")
+			_show_hub()
 			return
 	_show_menu()
 
