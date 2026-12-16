@@ -58,10 +58,18 @@ func _resolve() -> void:
 		return
 	for key in CLIPS:
 		var want: String = CLIPS[key]
+		var found := ""
 		for n in anim.get_animation_list():
-			if str(n) == want or str(n) == "MH_" + want or str(n).ends_with(want):
-				_names[key] = n
+			if str(n) == want or str(n) == "MH_" + want:
+				found = n
 				break
+		if found == "":
+			for n in anim.get_animation_list():
+				if str(n).ends_with(want):
+					found = n
+					break
+		if found != "":
+			_names[key] = found
 	if _names.has("kick"):
 		var ka: Animation = anim.get_animation(_names["kick"])
 		if ka != null:
