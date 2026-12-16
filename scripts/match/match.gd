@@ -1218,8 +1218,9 @@ func _update_hud(delta: float) -> void:
 	var secs := int((game_min - mins) * 60.0)
 	clock_label.text = "%02d:%02d" % [mins, secs]
 	score_label.text = str(score[0]) + " - " + str(score[1])
-	var total := maxf(poss_time[0] + poss_time[1], 0.1)
-	poss_bar.value = poss_time[0] / total * 100.0
+	if poss_bar != null:
+		var total := maxf(poss_time[0] + poss_time[1], 0.1)
+		poss_bar.value = poss_time[0] / total * 100.0
 	if _msg_time > 0.0:
 		_msg_time -= delta
 		msg_label.modulate.a = clampf(_msg_time, 0.0, 1.0)
