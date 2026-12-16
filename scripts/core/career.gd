@@ -22,7 +22,7 @@ func new_career(club_id: String) -> void:
 		"budget": float(club["budget"]),
 		"formation": "442",
 		"mentality": "balanced",
-		"squad": Data.make_squad(hash(club_id) % 100000 + 7, int(club["rating"])),
+		"squad": Data.make_squad(hash(club_id) % 100000 + 7, int(club["rating"]), club_id),
 		"fixtures": Data.build_fixtures(ids),
 		"results": [],
 		"table": {},
@@ -43,7 +43,7 @@ func _build_market() -> void:
 	for c in Data.CLUBS:
 		if c["id"] == state["club"]:
 			continue
-		var squad := Data.make_squad(hash(c["id"]) % 100000 + 11, int(c["rating"]))
+		var squad := Data.make_squad(hash(c["id"]) % 100000 + 11, int(c["rating"]), c["id"])
 		for p in squad:
 			if rng.randf() < 0.34:
 				var q: Dictionary = p.duplicate()

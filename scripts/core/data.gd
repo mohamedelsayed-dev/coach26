@@ -25,6 +25,52 @@ const CLUBS := [
 	{"id": "gouna", "name": "الجونة", "short": "GOU", "c1": "e8542a", "c2": "111111", "rating": 69, "budget": 8.0, "city": "الغردقة", "target": 9}
 ]
 
+
+## Real squads. Source: Al Ahly first-team list from https://www.alahlyegypt.com/en/football/first-team
+## and Zamalek squad with shirt numbers and ages from https://www.fotmob.com/teams/80591/squad/zamalek-sc,
+## both read on 16 Dec 2026. Ahly's page does not publish shirt numbers, so those are assigned here.
+const REAL_SQUADS := {
+	"ahly": [
+		["محمد الشناوي", "GK", 1, 37], ["مصطفى شوبير", "GK", 31, 26], ["حمزة علاء", "GK", 24, 23],
+		["ياسر إبراهيم", "DF", 6, 33], ["محمد هاني", "DF", 30, 30], ["أشرف داري", "DF", 15, 27],
+		["يوسف بلمري", "DF", 22, 26], ["كريم فؤاد", "DF", 28, 28], ["ياسين مريع", "DF", 35, 22],
+		["أحمد نبيل كوكا", "MF", 18, 25], ["إمام عاشور", "MF", 8, 28], ["مروان عطية", "MF", 11, 27],
+		["أكرم توفيق", "MF", 25, 28], ["عمرو الجزار", "MF", 26, 24], ["محمد مجدي أفشة", "MF", 10, 30],
+		["علي محمود", "MF", 29, 22], ["محمد عبدالله", "MF", 21, 24],
+		["حسين الشحات", "FW", 7, 34], ["طاهر محمد طاهر", "FW", 23, 29], ["أحمد سيد زيزو", "FW", 9, 30],
+		["أشرف بن شرقي", "FW", 20, 31], ["منصف بكرار", "FW", 17, 26], ["سفيان بنجديجة", "FW", 19, 24],
+		["رضا سليم", "FW", 14, 26]
+	],
+	"zamalek": [
+		["محمد صبحي", "GK", 16, 27], ["المهدي سليمان", "GK", 37, 39], ["محمود الشناوي", "GK", 46, 22],
+		["محمد عواد", "GK", 99, 34],
+		["عمر جابر", "DF", 4, 34], ["محمد إبراهيم", "DF", 52, 21], ["أحمد حسام", "DF", 2, 25],
+		["مصطفى الزناري", "DF", 20, 27], ["محمد إسماعيل", "DF", 24, 27], ["محمود حمدي الونش", "DF", 28, 31],
+		["السيد أسامة", "DF", 43, 20], ["محمود بنتايج", "DF", 3, 27], ["أحمد عيشو", "DF", 11, 23],
+		["أحمد فتوح", "DF", 13, 28], ["أحمد خضري", "DF", 97, 21],
+		["محمود جهاد", "MF", 6, 25], ["أحمد ربيع", "MF", 12, 25], ["محمد شحاتة", "MF", 17, 25],
+		["آدم كايد", "MF", 18, 24], ["محمد السيد", "MF", 39, 20], ["عبدالله السعيد", "MF", 19, 41],
+		["محمد حماد", "MF", 55, 18],
+		["أوداي دباغ", "FW", 98, 28], ["أحمد شريف", "FW", 31, 23], ["شيكو بانزا", "FW", 81, 27],
+		["حسام أشرف", "FW", 7, 25], ["ناصر منسي", "FW", 9, 29], ["أحمد جعفلي", "FW", 21, 23]
+	]
+}
+
+## Editorial signature traits for names a fan would recognise at a glance.
+## Not photographs, not measurements: silhouette only (height, build, hair, facial hair, sleeves).
+const SIGNATURE := {
+	"محمد الشناوي": {"height": 1.05, "build": 1.06, "hair_style": 0, "facial_hair": 1, "sleeve": 1},
+	"محمد مجدي أفشة": {"height": 0.95, "build": 0.93, "hair_style": 1, "facial_hair": 0},
+	"أحمد سيد زيزو": {"height": 0.97, "build": 0.92, "hair_style": 0, "facial_hair": 1},
+	"حسين الشحات": {"height": 0.98, "build": 0.96, "hair_style": 2, "facial_hair": 2},
+	"أشرف بن شرقي": {"height": 1.0, "build": 1.02, "hair_style": 3, "facial_hair": 1},
+	"إمام عاشور": {"height": 1.0, "build": 0.94, "hair_style": 2, "facial_hair": 0},
+	"عبدالله السعيد": {"height": 0.97, "build": 0.97, "hair_style": 0, "facial_hair": 2},
+	"محمود حمدي الونش": {"height": 1.04, "build": 1.08, "hair_style": 0, "facial_hair": 2},
+	"أوداي دباغ": {"height": 1.06, "build": 1.05, "hair_style": 1, "facial_hair": 3},
+	"عمر جابر": {"height": 0.99, "build": 1.0, "hair_style": 0, "facial_hair": 2}
+}
+
 const FORMATIONS := {
 	"442": {"name": "4-4-2", "slots": [
 		["GK", 0.04, 0.00], ["DF", 0.20, -0.55], ["DF", 0.17, -0.18], ["DF", 0.17, 0.18], ["DF", 0.20, 0.55],
@@ -62,10 +108,11 @@ func club_color(id: String, second: bool = false) -> Color:
 	var c: Dictionary = club_by_id(id)
 	return Color(("#" + (c["c2"] if second else c["c1"])))
 
-func make_squad(seed_value: int, rating: int) -> Array:
+func make_squad(seed_value: int, rating: int, club_id: String = "") -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var squad: Array = []
+	var real: Array = REAL_SQUADS.get(club_id, [])
 	var plan := [["GK", 2], ["DF", 6], ["MF", 6], ["FW", 4]]
 	var used_names := {}
 	for group in plan:
@@ -100,6 +147,13 @@ func make_squad(seed_value: int, rating: int) -> Array:
 				"wage": 0.0
 			}
 			p["num"] = squad.size() + 1
+			if squad.size() < real.size():
+				var r: Array = real[squad.size()]
+				p["name"] = r[0]
+				p["pos"] = r[1]
+				p["num"] = int(r[2])
+				p["age"] = int(r[3])
+				p["ovr"] = clampi(ovr + (2 if squad.size() < 11 else 0), 50, 92)
 			p["value"] = _value_of(ovr, age)
 			p["wage"] = snappedf(0.4 + pow(max(ovr - 55, 1), 1.7) * 0.012, 0.1)
 			squad.append(p)

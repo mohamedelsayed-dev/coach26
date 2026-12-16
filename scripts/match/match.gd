@@ -269,7 +269,7 @@ func _crowd_texture() -> ImageTexture:
 func _build_teams() -> void:
 	var squads: Array = []
 	squads.append(Career.lineup())
-	squads.append(Data.make_squad(hash(away_id) % 100000 + 11, int(Data.club_by_id(away_id)["rating"])))
+	squads.append(Data.make_squad(hash(away_id) % 100000 + 11, int(Data.club_by_id(away_id)["rating"]), away_id))
 	for t in range(2):
 		var club := Data.club_by_id(team_ids[t])
 		var kit := Color("#" + club["c1"])
@@ -290,15 +290,9 @@ func _build_teams() -> void:
 			a.stamina = float(a.data.get("stamina", 100.0))
 			a.base_speed = 4.5 + float(a.data.get("pac", 70)) * 0.036 + (0.0 if a.is_gk else 0.7)
 			a.speed = a.base_speed
-			var hh := absi(hash(str(a.data.get("name", "")) + str(t)))
-			var look := {
-				"skin": Actor.SKIN[hh % Actor.SKIN.size()],
-				"hair": Actor.HAIR[(hh / 7) % Actor.HAIR.size()],
-				"hair_style": (hh / 31) % 3,
-				"height": 0.93 + float((hh / 13) % 13) * 0.012,
-				"build": 0.88 + float((hh / 101) % 10) * 0.028,
-				"number": int(a.data.get("num", i + 1))
-			}
+			var hh := absi(hash(str(a.data.get("name", "")) + str(team_ids[t])))
+			var look := Human.traits(hh, a.role, str(a.data.get("name", "")))
+			look["number"] = int(a.data.get("num", i + 1))
 			a.build(kit, kit2, gk_kit, look)
 			add_child(a)
 			actors.append(a)
