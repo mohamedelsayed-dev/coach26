@@ -309,7 +309,7 @@ func _crowd_texture() -> ImageTexture:
 	for i in range(90):
 		var fx := rng.randi_range(0, 126)
 		var fy := rng.randi_range(0, 126)
-		var fc := [Color("e8e2d8"), Color("d8b45a"), Color("cf4b3a"), Color("3f7fd0")][rng.randi_range(0, 3)]
+		var fc: Color = [Color("e8e2d8"), Color("d8b45a"), Color("cf4b3a"), Color("3f7fd0")][rng.randi_range(0, 3)]
 		for dx in range(rng.randi_range(2, 4)):
 			for dy in range(2):
 				if fx + dx < 128 and fy + dy < 128:
