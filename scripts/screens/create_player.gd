@@ -8,6 +8,7 @@ var _name_edit: LineEdit
 var _pos := "FW"
 
 func _ready() -> void:
+	Kit.fit(self)
 	layout_direction = Control.LAYOUT_DIRECTION_RTL
 	var bg := ColorRect.new()
 	bg.color = Kit.BG

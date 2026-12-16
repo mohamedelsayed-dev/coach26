@@ -10,6 +10,7 @@ var _tabs_bar: HBoxContainer
 const TABS := [["me", "ملفي"], ["table", "الجدول"], ["fixtures", "المباريات"], ["life", "القرارات"]]
 
 func _ready() -> void:
+	Kit.fit(self)
 	layout_direction = Control.LAYOUT_DIRECTION_RTL
 	var bg := ColorRect.new()
 	bg.color = Kit.BG

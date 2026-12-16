@@ -125,12 +125,12 @@ func _build_world() -> void:
 	pm.subdivide_width = 8
 	pm.subdivide_depth = 8
 	pitch.mesh = pm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _pitch_texture()
-	mat.roughness = 0.95
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	pitch.material_override = mat
+	var sh := Shader.new()
+	sh.code = load("res://assets/shaders/pitch.gdshader").code if false else ""
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://assets/shaders/pitch.gdshader")
+	sm.set_shader_parameter("half_size", Vector2(PX, PZ))
+	pitch.material_override = sm
 	add_child(pitch)
 
 	var ground := MeshInstance3D.new()
@@ -235,7 +235,7 @@ func _stands() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = crowd
 	mat.roughness = 1.0
-	mat.uv1_scale = Vector3(6, 2, 1)
+	mat.uv1_scale = Vector3(2.5, 1.2, 1)
 	var specs := [
 		[Vector3(0, 7.0, -PZ - 9.0), Vector3(124, 14, 14)],
 		[Vector3(0, 7.0, PZ + 9.0), Vector3(124, 14, 14)],
@@ -251,10 +251,10 @@ func _stands() -> void:
 		mi.position = s[0]
 		add_child(mi)
 	var board_mat := StandardMaterial3D.new()
-	board_mat.albedo_color = Color("0d2b46")
+	board_mat.albedo_color = Color("0a1219")
 	board_mat.emission_enabled = true
-	board_mat.emission = Color("48c8ff")
-	board_mat.emission_energy_multiplier = 1.6
+	board_mat.emission = Color("2b4a5c")
+	board_mat.emission_energy_multiplier = 0.35
 	var board_specs := [
 		[Vector3(0, 1.2, -PZ - 1.6), Vector3(104, 2.2, 0.5)],
 		[Vector3(0, 1.2, PZ + 1.6), Vector3(104, 2.2, 0.5)],
@@ -305,15 +305,19 @@ func _crowd_texture() -> ImageTexture:
 			c = c.lerp(Color("8a4a3a"), warm * 0.35)
 			c = c.lerp(Color("1c2a44"), (1.0 - warm) * 0.3)
 			img.set_pixel(x, y, c.darkened(rng.randf_range(0.0, 0.35)))
-	# sparse flags
-	for i in range(90):
-		var fx := rng.randi_range(0, 126)
-		var fy := rng.randi_range(0, 126)
-		var fc: Color = [Color("e8e2d8"), Color("d8b45a"), Color("cf4b3a"), Color("3f7fd0")][rng.randi_range(0, 3)]
-		for dx in range(rng.randi_range(2, 4)):
-			for dy in range(2):
+	# occasional larger, dimmer patches: a flag, a shirt, a banner
+	for i in range(18):
+		var fx := rng.randi_range(2, 116)
+		var fy := rng.randi_range(2, 116)
+		var fc: Color = [Color("9a9384"), Color("8f7a45"), Color("8a4438"), Color("3d5a80")][rng.randi_range(0, 3)]
+		fc = fc.darkened(rng.randf_range(0.15, 0.4))
+		var fw := rng.randi_range(5, 10)
+		var fh := rng.randi_range(3, 5)
+		for dx in range(fw):
+			for dy in range(fh):
 				if fx + dx < 128 and fy + dy < 128:
-					img.set_pixel(fx + dx, fy + dy, fc)
+					var edge: float = 1.0 - float(maxi(absi(dx - fw / 2), absi(dy - fh / 2))) / (float(maxi(fw, fh)) * 0.7)
+					img.set_pixel(fx + dx, fy + dy, fc.lerp(img.get_pixel(fx + dx, fy + dy), clamp(1.0 - edge, 0.0, 0.85)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 

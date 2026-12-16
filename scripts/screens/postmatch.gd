@@ -4,6 +4,7 @@ extends Control
 signal cont
 
 func _ready() -> void:
+	Kit.fit(self)
 	layout_direction = Control.LAYOUT_DIRECTION_RTL
 	var bg := ColorRect.new()
 	bg.color = Kit.BG
