@@ -85,7 +85,7 @@ func play(key: String, speed_scale: float = 1.0) -> void:
 
 ## Kept for the actor: pick the clip from movement speed.
 func pose(_phase: float, speed: float, kick: float, _lean: float = 0.0) -> void:
-	if kick >= 0.0:
+	if kick >= 0.0 and _names.has("kick"):
 		if _current != "kick":
 			play("kick", 1.0)
 			if anim != null and _names.has("kick"):
