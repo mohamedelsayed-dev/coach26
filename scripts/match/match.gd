@@ -89,58 +89,55 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 
-	# Sky with a low warm sun. The sun disc comes from the key light below,
-	# which is set to draw in the sky as well as light the pitch.
+	# Night stadium: dark sky, deep teal ambient, the pitch is the only lit stage.
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("16233d")
-	sky_mat.sky_horizon_color = Color("f0a869")
-	sky_mat.sky_curve = 0.14
-	sky_mat.sky_energy_multiplier = 1.15
-	sky_mat.ground_bottom_color = Color("0c1510")
-	sky_mat.ground_horizon_color = Color("4a4436")
-	sky_mat.sun_angle_max = 9.0
-	sky_mat.sun_curve = 0.06
+	sky_mat.sky_top_color = Color("04070e")
+	sky_mat.sky_horizon_color = Color("0b1a24")
+	sky_mat.sky_curve = 0.1
+	sky_mat.sky_energy_multiplier = 0.6
+	sky_mat.ground_bottom_color = Color("02050a")
+	sky_mat.ground_horizon_color = Color("0a1418")
+	sky_mat.sun_angle_max = 0.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.75
+	e.ambient_light_color = Color("1d4a5c")
+	e.ambient_light_sky_contribution = 0.35
+	e.ambient_light_energy = 0.9
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
-	e.tonemap_white = 6.0
+	e.tonemap_exposure = 1.05
+	e.tonemap_white = 4.0
 
-	# glow only on the brightest highlights
 	e.glow_enabled = true
-	e.glow_intensity = 0.5
-	e.glow_strength = 0.9
-	e.glow_bloom = 0.03
-	e.glow_hdr_threshold = 1.2
-	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	e.glow_intensity = 0.65
+	e.glow_strength = 1.0
+	e.glow_bloom = 0.04
+	e.glow_hdr_threshold = 0.85
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
-	# thin warm depth haze so the far stand is not a hard band
 	e.fog_enabled = true
-	e.fog_light_color = Color("d59a6a")
-	e.fog_light_energy = 0.35
-	e.fog_density = 0.004
+	e.fog_light_color = Color("2f5f78")
+	e.fog_light_energy = 0.4
+	e.fog_density = 0.0035
 	e.fog_sky_affect = 0.0
 
-	# subtle grade
 	e.adjustment_enabled = true
-	e.adjustment_brightness = 1.02
-	e.adjustment_contrast = 1.08
-	e.adjustment_saturation = 1.12
+	e.adjustment_brightness = 1.0
+	e.adjustment_contrast = 1.12
+	e.adjustment_saturation = 0.92
 
 	env.environment = e
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-22, -38, 0)
-	sun.light_energy = 1.15
-	sun.light_color = Color("ffcf9a")
-	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	sun.rotation_degrees = Vector3(-34, -28, 0)
+	sun.light_energy = 0.75
+	sun.light_color = Color("d7e9ff")
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -148,45 +145,19 @@ func _build_world() -> void:
 
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-22, 150, 0)
-	rim.light_energy = 0.5
-	rim.light_color = Color("7fd0ff")
+	rim.light_energy = 0.75
+	rim.light_color = Color("ff9c4a")
 	add_child(rim)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-60, 60, 0)
-	fill.light_energy = 0.18
-	fill.light_color = Color("ff9ad9")
+	fill.light_energy = 0.12
+	fill.light_color = Color("6fd0ff")
 	add_child(fill)
 
-	var pitch := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(PX * 2.0, PZ * 2.0)
-	pm.subdivide_width = 8
-	pm.subdivide_depth = 8
-	pitch.mesh = pm
-	var sh := Shader.new()
-	sh.code = load("res://assets/shaders/pitch.gdshader").code if false else ""
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _pitch_texture()
-	mat.roughness = 0.95
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	pitch.material_override = mat
-	add_child(pitch)
+	_stadium()
+	_floodlights()
 
-	var ground := MeshInstance3D.new()
-	var gm := PlaneMesh.new()
-	gm.size = Vector2(240, 200)
-	ground.mesh = gm
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color("0e1a14")
-	gmat.roughness = 1.0
-	ground.material_override = gmat
-	ground.position = Vector3(0, -0.05, 0)
-	add_child(ground)
-
-	_goals()
-	_stands()
 
 	cam = Camera3D.new()
 	cam.fov = 52.0
@@ -194,6 +165,70 @@ func _build_world() -> void:
 	cam.far = 400.0
 	add_child(cam)
 	cam.current = true
+	_vignette()
+
+func _stadium() -> void:
+	var ps := load("res://assets/stadium/stadium.glb")
+	if ps == null:
+		return
+	var st: Node3D = ps.instantiate()
+	# model's marked pitch is 105 x 68 m inside a 107.6 x 73.6 plane; scale so
+	# the playing pitch is the 68 x 44 m the match logic uses.
+	var k := 0.6475
+	st.scale = Vector3(k, k, k)
+	add_child(st)
+	# damp grass: let the floodlights break on it
+	var stack: Array = [st]
+	while not stack.is_empty():
+		var c = stack.pop_back()
+		if c is MeshInstance3D and c.mesh != null:
+			for i in range(c.mesh.get_surface_count()):
+				var m = c.get_active_material(i)
+				if m is StandardMaterial3D:
+					var mm: StandardMaterial3D = m.duplicate()
+					if str(c.name).contains("pitch"):
+						mm.roughness = 0.38
+						mm.metallic_specular = 0.75
+						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					else:
+						mm.roughness = 0.9
+					c.set_surface_override_material(i, mm)
+		for ch in c.get_children():
+			stack.append(ch)
+
+func _floodlights() -> void:
+	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
+		var sp := SpotLight3D.new()
+		sp.light_color = Color("e6f2ff")
+		sp.light_energy = 6.0
+		sp.spot_range = 120.0
+		sp.spot_angle = 42.0
+		sp.spot_attenuation = 0.6
+		sp.shadow_enabled = false
+		sp.position = Vector3(corner.x * (PX + 14.0), 21.0, corner.z * (PZ + 14.0))
+		add_child(sp)
+		sp.look_at(Vector3(0, 0, 0), Vector3.UP)
+
+func _vignette() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	add_child(layer)
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 d = UV - vec2(0.5);
+	float v = smoothstep(0.32, 0.95, length(d) * 1.35);
+	COLOR = vec4(0.0, 0.02, 0.05, v * 0.55);
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	r.material = sm
+	layer.add_child(r)
 
 func _pitch_texture() -> ImageTexture:
 	var w := 1024
@@ -429,8 +464,11 @@ func _build_ball() -> void:
 	sm.rings = 8
 	ball.mesh = sm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("f7f9f7")
-	mat.roughness = 0.45
+	mat.albedo_color = Color("ffffff")
+	mat.roughness = 0.3
+	mat.emission_enabled = true
+	mat.emission = Color("ffffff")
+	mat.emission_energy_multiplier = 0.55
 	ball.material_override = mat
 	add_child(ball)
 	ball_pos = Vector3(0, BALL_R, 0)
