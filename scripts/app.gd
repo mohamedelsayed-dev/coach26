@@ -2,16 +2,17 @@ extends Node
 ## App root: owns the current screen and the flow between them.
 
 var current: Node = null
+var _bg: ColorRect
 
 func _ready() -> void:
 	TranslationServer.set_locale("ar")
 	var layer := CanvasLayer.new()
 	layer.layer = -1
 	add_child(layer)
-	var bg := ColorRect.new()
-	bg.color = Kit.BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = Kit.BG
+	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_bg)
 	if OS.has_feature("web"):
 		var q = JavaScriptBridge.eval("window.location.search", true)
 		if q is String and str(q).contains("dev=match"):
@@ -27,6 +28,8 @@ func _clear() -> void:
 
 func _show_menu() -> void:
 	_clear()
+	if _bg != null:
+		_bg.visible = true
 	var m: Control = load("res://scripts/screens/menu.gd").new()
 	m.theme = Kit.make_theme()
 	add_child(m)
@@ -53,6 +56,8 @@ func _show_club_select() -> void:
 
 func _show_hub() -> void:
 	_clear()
+	if _bg != null:
+		_bg.visible = true
 	var h: Control = load("res://scripts/screens/hub.gd").new()
 	h.theme = Kit.make_theme()
 	add_child(h)
@@ -75,6 +80,8 @@ func _start_match(mode: String) -> void:
 		_show_hub()
 		return
 	_clear()
+	if _bg != null:
+		_bg.visible = false
 	var m: Node3D = load("res://scripts/match/match.gd").new()
 	m.home_id = fx[0]
 	m.away_id = fx[1]
@@ -90,6 +97,8 @@ func _on_match_done(hs: int, as_: int) -> void:
 
 func _show_postmatch() -> void:
 	_clear()
+	if _bg != null:
+		_bg.visible = true
 	var s: Control = load("res://scripts/screens/postmatch.gd").new()
 	s.theme = Kit.make_theme()
 	add_child(s)
