@@ -88,20 +88,59 @@ func _ready() -> void:
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("3b2a6b")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("b9a6ff")
-	e.ambient_light_energy = 0.55
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 0.85
+
+	# Sky with a low warm sun. The sun disc comes from the key light below,
+	# which is set to draw in the sky as well as light the pitch.
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("16233d")
+	sky_mat.sky_horizon_color = Color("f0a869")
+	sky_mat.sky_curve = 0.14
+	sky_mat.sky_energy_multiplier = 1.15
+	sky_mat.ground_bottom_color = Color("0c1510")
+	sky_mat.ground_horizon_color = Color("4a4436")
+	sky_mat.sun_angle_max = 9.0
+	sky_mat.sun_curve = 0.06
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.75
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.0
+	e.tonemap_white = 6.0
+
+	# glow only on the brightest highlights
+	e.glow_enabled = true
+	e.glow_intensity = 0.5
+	e.glow_strength = 0.9
+	e.glow_bloom = 0.03
+	e.glow_hdr_threshold = 1.2
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+	# thin warm depth haze so the far stand is not a hard band
+	e.fog_enabled = true
+	e.fog_light_color = Color("d59a6a")
+	e.fog_light_energy = 0.35
+	e.fog_density = 0.004
+	e.fog_sky_affect = 0.0
+
+	# subtle grade
+	e.adjustment_enabled = true
+	e.adjustment_brightness = 1.02
+	e.adjustment_contrast = 1.08
+	e.adjustment_saturation = 1.12
+
 	env.environment = e
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-46, -34, 0)
-	sun.light_energy = 0.85
-	sun.light_color = Color("ffd9b0")
+	sun.rotation_degrees = Vector3(-22, -38, 0)
+	sun.light_energy = 1.15
+	sun.light_color = Color("ffcf9a")
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -109,14 +148,14 @@ func _build_world() -> void:
 
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-22, 150, 0)
-	rim.light_energy = 0.8
-	rim.light_color = Color("6fe3ff")
+	rim.light_energy = 0.5
+	rim.light_color = Color("7fd0ff")
 	add_child(rim)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-60, 60, 0)
-	fill.light_energy = 0.3
-	fill.light_color = Color("ff7ad9")
+	fill.light_energy = 0.18
+	fill.light_color = Color("ff9ad9")
 	add_child(fill)
 
 	var pitch := MeshInstance3D.new()
