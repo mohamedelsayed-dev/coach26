@@ -74,17 +74,11 @@ func _ready() -> void:
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("3b2a6b")
-	sm.sky_horizon_color = Color("ff9a6b")
-	sm.ground_horizon_color = Color("6b3f6e")
-	sm.ground_bottom_color = Color("221a33")
-	sky.sky_material = sm
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 1.3
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("3b2a6b")
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("b9a6ff")
+	e.ambient_light_energy = 1.5
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.1
 	env.environment = e

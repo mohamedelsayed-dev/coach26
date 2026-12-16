@@ -31,6 +31,7 @@ func build(kit: Color, kit2: Color, gk_kit: Color, look: Dictionary) -> void:
 	human.build(kit, kit2, gk_kit, t)
 
 	_back = Label3D.new()
+	_back.font = Kit.font()
 	_back.text = str(number)
 	_back.font_size = 64
 	_back.pixel_size = 0.0022
@@ -41,6 +42,7 @@ func build(kit: Color, kit2: Color, gk_kit: Color, look: Dictionary) -> void:
 	add_child(_back)
 
 	_tag = Label3D.new()
+	_tag.font = Kit.font()
 	_tag.text = str(number) + " " + str(data.get("name", ""))
 	_tag.font_size = 34
 	_tag.pixel_size = 0.0024
