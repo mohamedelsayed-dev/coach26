@@ -119,6 +119,12 @@ func _build_world() -> void:
 	e.glow_hdr_threshold = 1.0
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
+	e.ssao_enabled = true
+	e.ssao_radius = 2.2
+	e.ssao_intensity = 2.4
+	e.ssao_power = 1.6
+	e.ssao_detail = 0.6
+
 	e.fog_enabled = true
 	e.fog_light_color = Color("2f5f78")
 	e.fog_light_energy = 0.22
@@ -207,9 +213,12 @@ func _pitch_overlay() -> void:
 	pm.subdivide_depth = 4
 	pl.mesh = pm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _deep_pitch_texture()
-	mat.roughness = 0.55
-	mat.metallic_specular = 0.4
+	mat.albedo_texture = load("res://assets/textures/pitch_albedo.png")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/pitch_normal.png")
+	mat.normal_scale = 1.2
+	mat.roughness = 0.62
+	mat.metallic_specular = 0.45
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	pl.material_override = mat
 	pl.position = Vector3(0, 0.03, 0)
