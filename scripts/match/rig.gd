@@ -80,6 +80,7 @@ func pose(phase: float, speed: float, kick: float, lean: float = 0.0) -> void:
 		return
 	if _down == Vector3.ZERO:
 		_axes()
+	rotation.x = -lean * 0.45
 	if kick >= 0.0:
 		_kick(kick)
 		return
@@ -94,23 +95,15 @@ func pose(phase: float, speed: float, kick: float, lean: float = 0.0) -> void:
 		_swing("UpperArm.R", 0.06)
 		_swing("LowerArm.L", 0.18)
 		_swing("LowerArm.R", 0.18)
-		_swing("Torso", 0.03 + lean * 0.25)
-		_swing("Chest", 0.02)
-		_swing("Head", -0.04 - lean * 0.2)
 		return
 	_swing("UpperLeg.L", s * 0.85 * run)
 	_swing("UpperLeg.R", -s * 0.85 * run)
 	_swing("LowerLeg.L", maxf(0.0, -s) * 1.1 * run)
 	_swing("LowerLeg.R", maxf(0.0, s) * 1.1 * run)
-	_swing("Foot.L", -s * 0.3 * run)
-	_swing("Foot.R", s * 0.3 * run)
 	_swing("UpperArm.L", -s * 0.7 * run)
 	_swing("UpperArm.R", s * 0.7 * run)
 	_swing("LowerArm.L", 0.3 + maxf(0.0, -s) * 0.5)
 	_swing("LowerArm.R", 0.3 + maxf(0.0, s) * 0.5)
-	_swing("Torso", 0.06 + lean * 0.3)
-	_swing("Chest", 0.03)
-	_swing("Head", -0.06 - lean * 0.2)
 
 ## Three measured poses from the reference: backswing, strike, follow-through.
 func _kick(t: float) -> void:
@@ -140,6 +133,3 @@ func _kick(t: float) -> void:
 	_swing("UpperArm.R", 0.6)
 	_swing("LowerArm.L", 0.9)
 	_swing("LowerArm.R", 0.4)
-	_swing("Torso", torso)
-	_swing("Chest", torso * 0.5)
-	_swing("Head", 0.3)

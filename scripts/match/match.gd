@@ -109,7 +109,7 @@ func _build_world() -> void:
 	e.ambient_light_energy = 0.35
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.82
+	e.tonemap_exposure = 0.8
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
@@ -189,7 +189,7 @@ func _stadium() -> void:
 					if str(c.name).contains("pitch"):
 						mm.roughness = 0.62
 						mm.metallic_specular = 0.15
-						mm.albedo_color = mm.albedo_color.darkened(0.3)
+						mm.albedo_color = mm.albedo_color.darkened(0.45)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
 						mm.roughness = 0.95
@@ -202,7 +202,7 @@ func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
 		var sp := SpotLight3D.new()
 		sp.light_color = Color("e6f2ff")
-		sp.light_energy = 5.5
+		sp.light_energy = 3.0
 		sp.spot_range = 85.0
 		sp.spot_angle = 48.0
 		sp.spot_attenuation = 0.55
@@ -887,8 +887,8 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 4.95 if not portrait else 5.5
-	var height := 2.5 if not portrait else 2.85
+	var back := 3.9 if not portrait else 5.5
+	var height := 2.0 if not portrait else 2.85
 	var side := Vector3(-heading.z, 0, heading.x) * 0.95
 	var desired := anchor - heading * back + Vector3(0, height, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
