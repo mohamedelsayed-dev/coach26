@@ -16,16 +16,8 @@ const DANGER := Color("e8542a")
 const UI_SCALE := 1.0
 
 static func fit(c: Control) -> void:
-	# Screens are added under a plain Node, so their parent rect is zero and
-	# anchored children collapse. Give the screen the real viewport rect.
-	var vp := c.get_viewport().get_visible_rect().size
-	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	c.position = Vector2.ZERO
-	c.size = vp
-	c.get_viewport().size_changed.connect(func() -> void:
-		if is_instance_valid(c):
-			c.size = c.get_viewport().get_visible_rect().size
-	)
+	# Screens are anchored full-rect inside App's ScreenHost control.
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 static func font() -> Font:
 	return load("res://assets/fonts/Cairo.ttf")
