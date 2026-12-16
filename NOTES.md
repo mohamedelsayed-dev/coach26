@@ -42,3 +42,23 @@ Then upload the APK as a release asset (see /tmp/rel.json pattern) - never commi
 - Android: forward_plus (renderer/rendering_method and .mobile)
 - Compatibility supports: SSAO, glow, ACES, adjustments, depth fog, baked lightmap *rendering*.
   Not supported: SDFGI, VoxelGI, SSIL, volumetric fog, DOF, SSR.
+
+## Realistic character pipeline (working end to end)
+Scripts live in /tmp and are reproducible from this description:
+1. Blender headless + MPFB2 creates a MakeHuman human and a 163-bone "default" rig.
+2. Kit is painted onto the body by per-face material assignment from the dominant bone
+   (Skin / KitShirt / KitShorts / KitSocks / KitBoots) - no extra geometry, no artifacts.
+3. CC0 animation library (Quaternius UAL standard, mirror github.com/J-Ponzo/gltf-universal-animation-library,
+   files in assets/anims/) is retargeted bone-by-bone onto the MakeHuman rig:
+   q_target = Rt^-1 * (Rs * q_source * Rs^-1) * Rt, with Rs/Rt the bones' rest rotations.
+   Blender renders (Cycles CPU) are the visual check - pose_0.png, kit_front.png.
+4. Export: assets/players/mh_player.glb, 16.6 MB, 163 bones, 46 clips (Godot reports 92 names,
+   duplicated with and without the MH_ prefix - pick names without prefix or dedupe).
+   Useful clips: Idle_Loop_Rig, Walk_Loop_Rig, Jog_Fwd_Loop_Rig, Sprint_Loop_Rig, Jump_*, Crouch_*, Roll_Rig.
+   There is no kick clip; a kick must be authored on the MH rig (reference angles from main).
+
+## Still to do
+- Wire AnimationPlayer in Godot (rig.gd becomes a thin wrapper over the imported AnimationPlayer).
+- Bake pitch/stadium lightmaps in Blender.
+- Forward+ post stack (SDFGI, volumetric fog, DOF) on Android.
+- Gameplay: 3v3/4v4/5v5, physics ball, sprint, slide tackle, charged shot, block.
