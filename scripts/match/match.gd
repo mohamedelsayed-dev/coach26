@@ -106,10 +106,10 @@ func _build_world() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_color = Color("1d4a5c")
 	e.ambient_light_sky_contribution = 0.35
-	e.ambient_light_energy = 0.3
+	e.ambient_light_energy = 0.35
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.88
+	e.tonemap_exposure = 0.95
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
@@ -189,7 +189,7 @@ func _stadium() -> void:
 					if str(c.name).contains("pitch"):
 						mm.roughness = 0.62
 						mm.metallic_specular = 0.15
-						mm.albedo_color = mm.albedo_color.darkened(0.62)
+						mm.albedo_color = mm.albedo_color.darkened(0.3)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
 						mm.roughness = 0.95
@@ -202,10 +202,10 @@ func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
 		var sp := SpotLight3D.new()
 		sp.light_color = Color("e6f2ff")
-		sp.light_energy = 2.6
-		sp.spot_range = 120.0
+		sp.light_energy = 12.0
+		sp.spot_range = 85.0
 		sp.spot_angle = 48.0
-		sp.spot_attenuation = 1.0
+		sp.spot_attenuation = 0.55
 		sp.shadow_enabled = false
 		sp.position = Vector3(corner.x * (PX + 14.0), 21.0, corner.z * (PZ + 14.0))
 		add_child(sp)
