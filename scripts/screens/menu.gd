@@ -11,13 +11,15 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 60)
+	margin.add_theme_constant_override("margin_bottom", 40)
+	add_child(margin)
 	var v := Kit.vbox(14)
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 28
-	v.offset_right = -28
-	v.offset_top = 60
-	v.offset_bottom = -40
-	add_child(v)
+	margin.add_child(v)
 
 	v.add_child(Kit.spacer(30))
 	var title := Kit.label("COACH 26", 52, Kit.TEXT, true)

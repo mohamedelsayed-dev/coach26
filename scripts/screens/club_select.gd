@@ -11,13 +11,15 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	add_child(margin)
 	var v := Kit.vbox(10)
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 18
-	v.offset_right = -18
-	v.offset_top = 24
-	v.offset_bottom = -18
-	add_child(v)
+	margin.add_child(v)
 
 	var head := Kit.hbox(8)
 	var back_btn := Kit.button("رجوع", 15)

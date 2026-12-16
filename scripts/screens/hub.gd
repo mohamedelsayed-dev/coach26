@@ -15,13 +15,15 @@ func _ready() -> void:
 	bg.color = Kit.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	add_child(margin)
 	var root := Kit.vbox(8)
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.offset_left = 14
-	root.offset_right = -14
-	root.offset_top = 12
-	root.offset_bottom = -12
-	add_child(root)
+	margin.add_child(root)
 	root.add_child(_header())
 	root.add_child(_next_match_card())
 	root.add_child(_tab_bar())
