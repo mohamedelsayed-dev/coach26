@@ -1,0 +1,1080 @@
+extends Node3D
+## One 3D match: pitch, 22 players, ball, camera, touch controls, coach panel.
+
+signal match_done(hs: int, as_: int)
+
+const PX := 52.5
+const PZ := 34.0
+const GOAL_HALF := 3.66
+const GOAL_H := 2.44
+const BALL_R := 0.11
+var match_seconds := 260.0
+
+var team_ids := ["ahly", "zamalek"]
+var home_id := "ahly"
+var away_id := "zamalek"
+var actors: Array = []
+var ball: MeshInstance3D
+var ball_pos := Vector3.ZERO
+var ball_vel := Vector3.ZERO
+var carrier: Actor = null
+var last_touch := 0
+var score := [0, 0]
+var game_min := 0.0
+var half := 1
+var state := "kickoff"
+var timer := 1.5
+var dirs := [1.0, -1.0]
+var mentality := ["balanced", "balanced"]
+var formation := ["442", "442"]
+var mode := "watch"
+var controlled: Actor = null
+var joy := Vector2.ZERO
+var sprinting := false
+var rng := RandomNumberGenerator.new()
+var cam: Camera3D
+var hud: Control
+var clock_label: Label
+var score_label: Label
+var msg_label: Label
+var poss_bar: ProgressBar
+var pause_layer: Control
+var poss_time := [1.0, 1.0]
+var dbg := {"pick": 0, "pass": 0, "shot": 0, "null": 0}
+var clock_t := 0.0
+var kicker: Actor = null
+var kick_time := -10.0
+var shots := [0, 0]
+var _joy_rect := Rect2()
+var _joy_index := -1
+var _msg_time := 0.0
+var _last_state := ""
+
+func setup(home: String, away: String, user_mode: String) -> void:
+	home_id = home
+	away_id = away
+	team_ids = [home, away]
+	mode = user_mode
+	formation[0] = str(Career.state.get("formation", "442"))
+	mentality[0] = str(Career.state.get("mentality", "balanced"))
+	formation[1] = ["442", "433", "352"][rng.randi_range(0, 2)]
+
+func _ready() -> void:
+	rng.randomize()
+	_build_world()
+	_build_teams()
+	_build_ball()
+	_build_hud()
+	_kickoff(0)
+	_update_camera(1.0)
+
+func _build_world() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("0b1a2e")
+	sm.sky_horizon_color = Color("2b4a63")
+	sm.ground_horizon_color = Color("1a2a24")
+	sm.ground_bottom_color = Color("0a1410")
+	sm.sun_angle_max = 20.0
+	sky.sky_material = sm
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.9
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.glow_enabled = true
+	e.glow_intensity = 0.35
+	env.environment = e
+	add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -38, 0)
+	sun.light_energy = 1.25
+	sun.light_color = Color("fff2dd")
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(sun)
+
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-35, 145, 0)
+	fill.light_energy = 0.35
+	fill.light_color = Color("bcd8ff")
+	add_child(fill)
+
+	var pitch := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(PX * 2.0, PZ * 2.0)
+	pm.subdivide_width = 8
+	pm.subdivide_depth = 8
+	pitch.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _pitch_texture()
+	mat.roughness = 0.95
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	pitch.material_override = mat
+	add_child(pitch)
+
+	var ground := MeshInstance3D.new()
+	var gm := PlaneMesh.new()
+	gm.size = Vector2(240, 200)
+	ground.mesh = gm
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color("0e1a14")
+	gmat.roughness = 1.0
+	ground.material_override = gmat
+	ground.position = Vector3(0, -0.05, 0)
+	add_child(ground)
+
+	_goals()
+	_stands()
+
+	cam = Camera3D.new()
+	cam.fov = 52.0
+	cam.near = 0.5
+	cam.far = 400.0
+	add_child(cam)
+	cam.current = true
+
+func _pitch_texture() -> ImageTexture:
+	var w := 1024
+	var h := 664
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color("2c7a3f"))
+	for i in range(12):
+		if i % 2 == 0:
+			continue
+		img.fill_rect(Rect2i(int(i * w / 12.0), 0, int(w / 12.0) + 1, h), Color("276f38"))
+	var line := Color("f2f8f4")
+	var t := 3
+	var m := 26
+	img.fill_rect(Rect2i(m, m, w - 2 * m, t), line)
+	img.fill_rect(Rect2i(m, h - m - t, w - 2 * m, t), line)
+	img.fill_rect(Rect2i(m, m, t, h - 2 * m), line)
+	img.fill_rect(Rect2i(w - m - t, m, t, h - 2 * m), line)
+	img.fill_rect(Rect2i(w / 2 - t / 2, m, t, h - 2 * m), line)
+	var cx := w / 2
+	var cy := h / 2
+	var rad := 82
+	for y in range(cy - rad - 4, cy + rad + 4):
+		for x in range(cx - rad - 4, cx + rad + 4):
+			var d := sqrt(pow(x - cx, 2) + pow(y - cy, 2))
+			if absf(d - rad) < 2.0:
+				img.set_pixel(x, y, line)
+	img.fill_rect(Rect2i(cx - 4, cy - 4, 8, 8), line)
+	var pa_w := int(w * 0.16)
+	var pa_h := int(h * 0.42)
+	img.fill_rect(Rect2i(m, cy - pa_h / 2, t, pa_h), line)
+	img.fill_rect(Rect2i(m, cy - pa_h / 2, pa_w, t), line)
+	img.fill_rect(Rect2i(m, cy + pa_h / 2, pa_w, t), line)
+	img.fill_rect(Rect2i(w - m - pa_w, cy - pa_h / 2, t, pa_h), line)
+	img.fill_rect(Rect2i(w - m - pa_w, cy - pa_h / 2, pa_w, t), line)
+	img.fill_rect(Rect2i(w - m - pa_w, cy + pa_h / 2, pa_w, t), line)
+	var ga_w := int(w * 0.06)
+	var ga_h := int(h * 0.18)
+	img.fill_rect(Rect2i(m, cy - ga_h / 2, ga_w, t), line)
+	img.fill_rect(Rect2i(m, cy + ga_h / 2, ga_w, t), line)
+	img.fill_rect(Rect2i(w - m - ga_w, cy - ga_h / 2, ga_w, t), line)
+	img.fill_rect(Rect2i(w - m - ga_w, cy + ga_h / 2, ga_w, t), line)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _goals() -> void:
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color("f4f8f6")
+	white.roughness = 0.4
+	for side in [-1.0, 1.0]:
+		for z in [-GOAL_HALF, GOAL_HALF]:
+			var post := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.06
+			cm.bottom_radius = 0.06
+			cm.height = GOAL_H
+			post.mesh = cm
+			post.material_override = white
+			post.position = Vector3(side * PX, GOAL_H / 2.0, z)
+			add_child(post)
+		var bar := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = 0.06
+		bm.bottom_radius = 0.06
+		bm.height = GOAL_HALF * 2.0
+		bar.mesh = bm
+		bar.material_override = white
+		bar.rotation_degrees = Vector3(90, 0, 0)
+		bar.position = Vector3(side * PX, GOAL_H, 0)
+		add_child(bar)
+
+func _stands() -> void:
+	var crowd := _crowd_texture()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = crowd
+	mat.roughness = 1.0
+	mat.uv1_scale = Vector3(6, 2, 1)
+	var specs := [
+		[Vector3(0, 4.0, -PZ - 8.0), Vector3(120, 8, 12)],
+		[Vector3(0, 4.0, PZ + 8.0), Vector3(120, 8, 12)],
+		[Vector3(-PX - 10.0, 4.0, 0), Vector3(12, 8, 76)],
+		[Vector3(PX + 10.0, 4.0, 0), Vector3(12, 8, 76)]
+	]
+	for s in specs:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = s[1]
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = s[0]
+		add_child(mi)
+	var pole_mat := StandardMaterial3D.new()
+	pole_mat.albedo_color = Color("1b2b33")
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color("ffffff")
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color("fff6e0")
+	lamp_mat.emission_energy_multiplier = 2.2
+	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
+		var pole := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.35
+		cm.bottom_radius = 0.5
+		cm.height = 22.0
+		pole.mesh = cm
+		pole.material_override = pole_mat
+		pole.position = Vector3(corner.x * (PX + 16.0), 11.0, corner.z * (PZ + 16.0))
+		add_child(pole)
+		var lamp := MeshInstance3D.new()
+		var bm2 := BoxMesh.new()
+		bm2.size = Vector3(5, 1.4, 0.5)
+		lamp.mesh = bm2
+		lamp.material_override = lamp_mat
+		lamp.position = pole.position + Vector3(0, 11.5, 0)
+		add_child(lamp)
+
+func _crowd_texture() -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color("101c22"))
+	var palette := [Color("d8dde3"), Color("c8102e"), Color("1a3fa8"), Color("f2c14e"), Color("0f7a3d"), Color("e8542a"), Color("8b95a1")]
+	for y in range(64):
+		for x in range(64):
+			if (x + y) % 2 == 0:
+				continue
+			var c: Color = palette[rng.randi_range(0, palette.size() - 1)]
+			img.set_pixel(x, y, c.darkened(rng.randf_range(0.1, 0.45)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _build_teams() -> void:
+	var squads: Array = []
+	squads.append(Career.lineup())
+	squads.append(Data.make_squad(hash(away_id) % 100000 + 11, int(Data.club_by_id(away_id)["rating"])))
+	for t in range(2):
+		var club := Data.club_by_id(team_ids[t])
+		var kit := Color("#" + club["c1"])
+		var kit2 := Color("#" + club["c2"])
+		var gk_kit := Color("243447") if t == 0 else Color("f2c14e")
+		var slots: Array = Data.FORMATIONS[formation[t]]["slots"]
+		var xi := _order_xi(squads[t], slots)
+		for i in range(slots.size()):
+			var a := Actor.new()
+			a.team = t
+			a.role = slots[i][0]
+			a.slot = Vector2(slots[i][1], slots[i][2])
+			a.is_gk = a.role == "GK"
+			if i < xi.size():
+				a.data = xi[i]
+			else:
+				a.data = {"name": "لاعب", "ovr": 68, "pac": 68, "sho": 68, "pas": 68, "def": 68, "phy": 68, "pos": a.role, "stamina": 100.0}
+			a.stamina = float(a.data.get("stamina", 100.0))
+			a.base_speed = 4.5 + float(a.data.get("pac", 70)) * 0.036 + (0.0 if a.is_gk else 0.7)
+			a.speed = a.base_speed
+			var hh := absi(hash(str(a.data.get("name", "")) + str(t)))
+			var look := {
+				"skin": Actor.SKIN[hh % Actor.SKIN.size()],
+				"hair": Actor.HAIR[(hh / 7) % Actor.HAIR.size()],
+				"hair_style": (hh / 31) % 3,
+				"height": 0.93 + float((hh / 13) % 13) * 0.012,
+				"build": 0.88 + float((hh / 101) % 10) * 0.028,
+				"number": int(a.data.get("num", i + 1))
+			}
+			a.build(kit, kit2, gk_kit, look)
+			add_child(a)
+			actors.append(a)
+			a.pos = _slot_pos(a, t)
+			a.home_pos = a.pos
+
+func _order_xi(squad: Array, slots: Array) -> Array:
+	var pool := squad.duplicate()
+	var out: Array = []
+	for s in slots:
+		var want: String = s[0]
+		var best: Dictionary = {}
+		var best_i := -1
+		for i in range(pool.size()):
+			var p: Dictionary = pool[i]
+			if p.get("pos", "") == want and (best_i < 0 or float(p["ovr"]) > float(best["ovr"])):
+				best = p
+				best_i = i
+		if best_i >= 0:
+			out.append(best)
+			pool.remove_at(best_i)
+	for p in pool:
+		if out.size() >= slots.size():
+			break
+		out.append(p)
+	return out
+
+func _slot_pos(a: Actor, t: int) -> Vector3:
+	var d: float = dirs[t]
+	return Vector3(d * (-PX + a.slot.x * PX * 2.0), 0.0, a.slot.y * PZ * 0.86)
+
+func _build_ball() -> void:
+	ball = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = BALL_R
+	sm.height = BALL_R * 2.0
+	sm.radial_segments = 14
+	sm.rings = 8
+	ball.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("f7f9f7")
+	mat.roughness = 0.45
+	ball.material_override = mat
+	add_child(ball)
+	ball_pos = Vector3(0, BALL_R, 0)
+	ball.position = ball_pos
+
+func _kickoff(team: int) -> void:
+	ball_pos = Vector3(0, BALL_R, 0)
+	ball_vel = Vector3.ZERO
+	carrier = null
+	last_touch = team
+	for a: Actor in actors:
+		a.pos = _slot_pos(a, a.team) if not a.is_gk else _slot_pos(a, a.team)
+		a.facing = Vector3(dirs[a.team], 0, 0)
+		a.home_pos = a.pos
+	controlled = null
+	state = "kickoff"
+	timer = 1.4
+	_show_msg("انطلاق المباراة" if game_min < 1.0 else "ضربة بداية")
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	clock_t += delta
+	match state:
+		"kickoff":
+			timer -= delta
+			_idle_actors(delta)
+			if timer <= 0.0:
+				_give_ball_to_team(last_touch)
+				state = "play"
+		"play":
+			_tick_play(delta)
+		"restart":
+			timer -= delta
+			_idle_actors(delta)
+			if timer <= 0.0:
+				_give_ball_to_team(last_touch)
+				state = "play"
+		"goal":
+			timer -= delta
+			_idle_actors(delta)
+			if timer <= 0.0:
+				_kickoff(last_touch)
+		"halftime":
+			timer -= delta
+			if timer <= 0.0:
+				half = 2
+				dirs = [dirs[1], dirs[0]]
+				_kickoff(1)
+				_show_msg("الشوط التاني")
+		"fulltime":
+			pass
+	_update_camera(delta)
+	_update_hud(delta)
+	for a: Actor in actors:
+		a.animate(delta, a.get_meta("moved", 0.0))
+		if a.has_meta("moved"):
+			a.set_meta("moved", 0.0)
+
+func _tick_play(delta: float) -> void:
+	game_min += delta * (90.0 / match_seconds)
+	if half == 1 and game_min >= 45.0:
+		state = "halftime"
+		timer = 2.0
+		_show_msg("نهاية الشوط الأول")
+		return
+	if game_min >= 90.0:
+		state = "fulltime"
+		_show_msg("نهاية المباراة")
+		match_done.emit(score[0], score[1])
+		return
+	if carrier != null:
+		poss_time[carrier.team] += delta
+	else:
+		dbg["null"] = int(dbg["null"]) + 1
+	_move_actors(delta)
+	_ai_ball(delta)
+	_update_ball(delta)
+	_check_ball_events()
+
+func _idle_actors(delta: float) -> void:
+	for a: Actor in actors:
+		var target := _slot_pos(a, a.team)
+		var to := target - a.pos
+		to.y = 0
+		if to.length() > 0.5:
+			a.facing = to.normalized()
+			a.pos += a.facing * 2.2 * delta
+			a.set_meta("moved", 2.2)
+
+func _move_actors(delta: float) -> void:
+	for a: Actor in actors:
+		if a == controlled and mode == "play":
+			continue
+		var target := _target_for(a)
+		var to := target - a.pos
+		to.y = 0
+		var dist := to.length()
+		if dist > 0.35:
+			a.facing = to.normalized()
+			var spd := a.base_speed * (0.72 + a.stamina / 350.0)
+			if a == carrier:
+				spd *= 1.02
+			if dist < 1.4:
+				spd *= 0.55
+			a.pos += a.facing * spd * delta
+			a.set_meta("moved", spd)
+		a.pos.x = clampf(a.pos.x, -PX - 3.0, PX + 3.0)
+		a.pos.z = clampf(a.pos.z, -PZ - 3.0, PZ + 3.0)
+		a.pos.y = 0.0
+	# user-controlled player
+	if mode == "play":
+		if carrier != null and carrier.team == 0:
+			controlled = carrier
+		elif controlled == null or controlled.team != 0:
+			controlled = _nearest_actor(0, ball_pos)
+		if controlled != null:
+			var dir := Vector3(joy.x, 0, -joy.y)
+			var spd2 := controlled.base_speed * (1.28 if sprinting else 1.0) * (0.8 + controlled.stamina / 500.0)
+			if dir.length() > 0.12:
+				dir = dir.normalized()
+				controlled.facing = dir
+				controlled.pos += dir * spd2 * delta
+				controlled.stamina = maxf(controlled.stamina - delta * 1.4, 30.0)
+				controlled.set_meta("moved", spd2)
+			controlled.pos.x = clampf(controlled.pos.x, -PX - 3.0, PX + 3.0)
+			controlled.pos.z = clampf(controlled.pos.z, -PZ - 3.0, PZ + 3.0)
+			controlled.pos.y = 0.0
+	# simple separation
+	for i in range(actors.size()):
+		var a1: Actor = actors[i]
+		for j in range(i + 1, actors.size()):
+			var a2: Actor = actors[j]
+			var d := a1.pos - a2.pos
+			d.y = 0
+			var l := d.length()
+			if l < 0.62 and l > 0.001:
+				var push := d / l * (0.62 - l) * 0.5
+				a1.pos += push
+				a2.pos -= push
+
+func _target_for(a: Actor) -> Vector3:
+	var t := a.team
+	var d: float = dirs[t]
+	var ment: Dictionary = Data.MENTALITIES[mentality[t]]
+	if a.is_gk:
+		var gx: float = d * (PX - 2.2)
+		var tz := clampf(ball_pos.z * 0.45, -GOAL_HALF - 0.6, GOAL_HALF + 0.6)
+		if ball_pos.x * d > PX - 22.0:
+			tz = clampf(ball_pos.z * 0.85, -GOAL_HALF - 1.5, GOAL_HALF + 1.5)
+		return Vector3(gx, 0, tz)
+	if a == carrier:
+		var goal := Vector3(d * (PX + 2.0), 0, clampf(ball_pos.z * 0.5, -12.0, 12.0))
+		var to := goal - a.pos
+		to.y = 0
+		return a.pos + to.normalized() * 6.0
+	if _chaser(t) == a:
+		var lead := ball_vel * 0.18
+		lead.y = 0
+		return ball_pos + lead
+	var shift := clampf(ball_pos.x * d / PX, -1.0, 1.0) * 0.24 + float(ment["shift"]) * 0.5
+	var base := _slot_pos(a, t)
+	base.x = d * (-PX + clampf(a.slot.x + shift, 0.02, 0.95) * PX * 2.0)
+	base.z = a.slot.y * PZ * 0.86 * float(ment["width"]) + ball_pos.z * 0.22
+	return base
+
+func _chaser(team: int) -> Actor:
+	var best: Actor = null
+	var best_d := 1e9
+	for a: Actor in actors:
+		if a.team != team or a.is_gk:
+			continue
+		var d := a.pos.distance_to(ball_pos)
+		if d < best_d:
+			best_d = d
+			best = a
+	return best
+
+func _nearest_actor(team: int, to: Vector3) -> Actor:
+	var best: Actor = null
+	var best_d := 1e9
+	for a: Actor in actors:
+		if a.team != team or a.is_gk:
+			continue
+		var d := a.pos.distance_to(to)
+		if d < best_d:
+			best_d = d
+			best = a
+	return best
+
+func _give_ball_to_team(team: int) -> void:
+	var a := _nearest_actor(team, ball_pos)
+	if a == null:
+		return
+	a.pos = Vector3(ball_pos.x, 0, ball_pos.z) + Vector3(-0.4 * dirs[team], 0, 0)
+	carrier = a
+	last_touch = team
+	ball_pos = Vector3(ball_pos.x, BALL_R, ball_pos.z)
+
+func _ai_ball(delta: float) -> void:
+	if carrier == null:
+		return
+	if carrier.team == 0 and mode == "play" and carrier == controlled:
+		return
+	carrier.think -= delta
+	var d: float = dirs[carrier.team]
+	var to_goal := Vector3(d * PX, 0, 0) - carrier.pos
+	var dist_goal := to_goal.length()
+	var pressure := 1e9
+	for a: Actor in actors:
+		if a.team != carrier.team:
+			pressure = minf(pressure, a.pos.distance_to(carrier.pos))
+	var shoot_range := 30.0
+	if dist_goal < shoot_range and absf(carrier.pos.z) < 26.0:
+		if rng.randf() < 0.5:
+			_shoot(carrier)
+			return
+	if carrier.think <= 0.0 or pressure < 2.4:
+		carrier.think = rng.randf_range(0.55, 1.6)
+		var mate := _best_pass(carrier)
+		if mate != null and (pressure < 3.4 or rng.randf() < 0.6):
+			_pass(carrier, mate)
+			return
+		if dist_goal < shoot_range + 8.0 and rng.randf() < 0.5:
+			_shoot(carrier)
+
+func _best_pass(a: Actor) -> Actor:
+	var d: float = dirs[a.team]
+	var best: Actor = null
+	var best_score := -1e9
+	for m: Actor in actors:
+		if m.team != a.team or m == a or m.is_gk:
+			continue
+		var rel := m.pos - a.pos
+		rel.y = 0
+		var dist := rel.length()
+		if dist < 4.0 or dist > 42.0:
+			continue
+		var forward := rel.x * d / maxf(dist, 1.0)
+		var openness := 14.0
+		for o: Actor in actors:
+			if o.team != a.team:
+				openness = minf(openness, o.pos.distance_to(m.pos))
+		var sc := forward * 26.0 + openness * 1.7 - dist * 0.22
+		if sc > best_score:
+			best_score = sc
+			best = m
+	return best
+
+func _pass(a: Actor, m: Actor) -> void:
+	var to := m.pos - a.pos
+	to.y = 0
+	var dist := to.length()
+	var dir := to.normalized()
+	var power := clampf(9.0 + dist * 0.55, 10.0, 26.0)
+	carrier = null
+	ball_pos = a.pos + dir * 0.5
+	ball_pos.y = BALL_R + 0.05
+	ball_vel = dir * power + Vector3(0, clampf(dist * 0.05, 0.4, 2.2), 0)
+	last_touch = a.team
+	a.facing = dir
+	kicker = a
+	kick_time = clock_t
+	dbg["pass"] += 1
+
+func _shoot(a: Actor) -> void:
+	var d: float = dirs[a.team]
+	var target_z := rng.randf_range(-GOAL_HALF + 0.5, GOAL_HALF - 0.5)
+	var target_y := rng.randf_range(0.35, GOAL_H - 0.35)
+	var target := Vector3(d * (PX + 0.4), target_y, target_z)
+	var flat := Vector3(target.x - a.pos.x, 0.0, target.z - a.pos.z)
+	var dist := flat.length()
+	var dir := flat.normalized()
+	var power := clampf(16.0 + dist * 0.55, 18.0, 32.0)
+	var t := dist / power
+	var vy := (target.y - 0.3) / maxf(t, 0.05) + 0.5 * 21.0 * t
+	carrier = null
+	ball_pos = a.pos + dir * 0.55
+	ball_pos.y = 0.3
+	ball_vel = dir * power + Vector3(0, clampf(vy, 0.2, 6.0), 0)
+	last_touch = a.team
+	shots[a.team] += 1
+	kicker = a
+	kick_time = clock_t
+	dbg["shot"] += 1
+	a.facing = dir
+
+func _update_ball(delta: float) -> void:
+	if carrier != null:
+		ball_pos = carrier.pos + carrier.facing * 0.55
+		ball_pos.y = BALL_R
+		ball_vel = carrier.facing * maxf(carrier.get_meta("moved", 3.0), 2.0)
+	else:
+		ball_vel.y -= 21.0 * delta
+		ball_pos += ball_vel * delta
+		if ball_pos.y <= BALL_R:
+			ball_pos.y = BALL_R
+			if ball_vel.y < -0.4:
+				ball_vel.y = -ball_vel.y * 0.48
+			else:
+				ball_vel.y = 0.0
+			var f := clampf(1.0 - 1.9 * delta, 0.0, 1.0)
+			ball_vel.x *= f
+			ball_vel.z *= f
+		# players deflect / pick up the ball
+		for a: Actor in actors:
+			if a == kicker and clock_t - kick_time < 0.45:
+				continue
+			var dist := a.pos.distance_to(Vector3(ball_pos.x, 0, ball_pos.z))
+			if dist < 1.55 and ball_pos.y < 1.6:
+				if a.is_gk and absf(a.pos.x) > PX - 14.0:
+					if rng.randf() < 0.55:
+						carrier = a
+						last_touch = a.team
+						_show_msg("تصدي!")
+					else:
+						ball_vel = Vector3(-ball_vel.x * 0.35, 3.0, rng.randf_range(-6, 6))
+					return
+				if ball_vel.length() < 24.0:
+					carrier = a
+					last_touch = a.team
+					a.think = rng.randf_range(0.2, 0.7)
+					dbg["pick"] += 1
+					return
+				else:
+					ball_vel = ball_vel.bounce(a.pos.direction_to(ball_pos)) * 0.45
+					last_touch = a.team
+	ball.position = ball_pos
+	if ball_vel.length() > 0.3:
+		var axis := Vector3(ball_vel.z, 0, -ball_vel.x).normalized()
+		ball.rotate(axis, ball_vel.length() * delta * 0.6)
+	# tackling
+	if carrier != null:
+		for a: Actor in actors:
+			if a.team != carrier.team and a.pos.distance_to(carrier.pos) < 0.95:
+				var def := float(a.data.get("def", 70))
+				if rng.randf() < delta * (1.1 + (def - 70.0) * 0.02):
+					var old := carrier
+					carrier = a
+					last_touch = a.team
+					a.think = 0.3
+					ball_vel = Vector3.ZERO
+					if rng.randf() < 0.5:
+						_show_msg("استخلاص")
+					old.stamina = maxf(old.stamina - 2.0, 30.0)
+					break
+
+func _check_ball_events() -> void:
+	if absf(ball_pos.z) > PZ + 0.3:
+		var team := 1 - last_touch
+		var p := Vector3(clampf(ball_pos.x, -PX + 3.0, PX - 3.0), BALL_R, signf(ball_pos.z) * (PZ - 0.6))
+		_restart(p, team, "رمية تماس")
+		return
+	if absf(ball_pos.x) > PX:
+		var side := signf(ball_pos.x)
+		var scoring := 0 if side > 0.0 else 1
+		if absf(ball_pos.z) < GOAL_HALF and ball_pos.y < GOAL_H:
+			score[scoring] += 1
+			last_touch = 1 - scoring
+			state = "goal"
+			timer = 2.6
+			_show_msg("جووول! " + Data.club_name(team_ids[scoring]))
+			dbg["goal"] = int(dbg.get("goal", 0)) + 1
+			print("GOAL ", Data.club_name(team_ids[scoring]), " at ", snappedf(game_min, 0.1), " -> ", score)
+			carrier = null
+			ball_vel = Vector3.ZERO
+			return
+		# goal kick or corner
+		if last_touch == scoring:
+			_restart(Vector3(side * (PX - 5.0), BALL_R, 0), 1 - scoring, "ضربة مرمى")
+		else:
+			_restart(Vector3(side * (PX - 1.0), BALL_R, signf(ball_pos.z) * (PZ - 1.0)), scoring, "ركنية")
+
+func _restart(p: Vector3, team: int, msg: String) -> void:
+	ball_pos = Vector3(p.x, BALL_R, p.z)
+	ball_vel = Vector3.ZERO
+	carrier = null
+	last_touch = team
+	state = "restart"
+	timer = 1.1
+	_show_msg(msg)
+	if mode == "play":
+		controlled = _nearest_actor(0, ball_pos)
+
+func _update_camera(delta: float) -> void:
+	if cam == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var portrait := vp.y >= vp.x
+	var dist := 40.0 if portrait else 30.0
+	var height := 30.0 if portrait else 20.0
+	var desired := Vector3(ball_pos.x * 0.5, height, dist)
+	cam.position = cam.position.lerp(desired, clampf(delta * 2.2, 0.0, 1.0))
+	var look := Vector3(ball_pos.x * 0.5, 0.6, ball_pos.z * 0.32)
+	if cam.position.distance_to(look) > 1.0:
+		cam.look_at(look)
+	cam.fov = 58.0 if portrait else 50.0
+
+var paused := false
+var joy_pad: Control
+var btn_play: Button
+var play_buttons: Array = []
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.theme = Kit.make_theme()
+	layer.add_child(hud)
+
+	var top := Kit.panel(Color(0.03, 0.07, 0.05, 0.86), 14, Kit.LINE)
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 10
+	top.offset_right = -10
+	top.offset_top = 8
+	hud.add_child(top)
+	var tv := Kit.vbox(4)
+	top.add_child(tv)
+
+	var row := Kit.hbox(8)
+	tv.add_child(row)
+	var home_l := Kit.label(Data.club_name(home_id), 18, Color("#" + Data.club_by_id(home_id)["c1"]).lightened(0.35), true)
+	home_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(home_l)
+	score_label = Kit.label("0 - 0", 30, Kit.TEXT, true)
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(score_label)
+	var away_l := Kit.label(Data.club_name(away_id), 18, Color("#" + Data.club_by_id(away_id)["c1"]).lightened(0.35), true)
+	away_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	away_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(away_l)
+
+	var row2 := Kit.hbox(8)
+	tv.add_child(row2)
+	clock_label = Kit.label("00:00", 15, Kit.ACCENT, true)
+	row2.add_child(clock_label)
+	poss_bar = ProgressBar.new()
+	poss_bar.min_value = 0
+	poss_bar.max_value = 100
+	poss_bar.value = 50
+	poss_bar.show_percentage = false
+	poss_bar.custom_minimum_size = Vector2(0, 8)
+	poss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	poss_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row2.add_child(poss_bar)
+	btn_play = Kit.button("العب", 13)
+	btn_play.custom_minimum_size = Vector2(72, 34)
+	btn_play.pressed.connect(_toggle_mode)
+	row2.add_child(btn_play)
+	var btn_t := Kit.button("تكتيك", 13)
+	btn_t.custom_minimum_size = Vector2(72, 34)
+	btn_t.pressed.connect(_open_coach)
+	row2.add_child(btn_t)
+
+	msg_label = Kit.label("", 26, Kit.GOLD, true)
+	msg_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	msg_label.offset_top = 150
+	msg_label.offset_left = -260
+	msg_label.offset_right = 260
+	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg_label.modulate.a = 0.0
+	hud.add_child(msg_label)
+
+	joy_pad = Control.new()
+	joy_pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joy_pad.offset_left = 14
+	joy_pad.offset_right = 254
+	joy_pad.offset_top = -254
+	joy_pad.offset_bottom = -14
+	joy_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joy_pad.draw.connect(func(): _draw_joy())
+	hud.add_child(joy_pad)
+
+	var shoot := Kit.button("تسديد", 17, true)
+	shoot.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	shoot.offset_left = -130
+	shoot.offset_right = -22
+	shoot.offset_top = -196
+	shoot.offset_bottom = -106
+	shoot.pressed.connect(_user_shoot)
+	hud.add_child(shoot)
+	play_buttons.append(shoot)
+
+	var pass_btn := Kit.button("تمرير", 16)
+	pass_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	pass_btn.offset_left = -250
+	pass_btn.offset_right = -142
+	pass_btn.offset_top = -170
+	pass_btn.offset_bottom = -80
+	pass_btn.pressed.connect(_user_pass)
+	hud.add_child(pass_btn)
+	play_buttons.append(pass_btn)
+
+	var sp := Kit.button("جري", 15)
+	sp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sp.offset_left = -130
+	sp.offset_right = -22
+	sp.offset_top = -90
+	sp.offset_bottom = -22
+	sp.button_down.connect(func(): sprinting = true)
+	sp.button_up.connect(func(): sprinting = false)
+	hud.add_child(sp)
+	play_buttons.append(sp)
+
+	pause_layer = Control.new()
+	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.visible = false
+	hud.add_child(pause_layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(dim)
+	var pv := Kit.vbox(10)
+	pv.set_anchors_preset(Control.PRESET_CENTER)
+	pv.offset_left = -300
+	pv.offset_right = 300
+	pv.offset_top = -300
+	pv.offset_bottom = 300
+	pause_layer.add_child(pv)
+	pv.add_child(Kit.label("غرفة التكتيك", 24, Kit.GOLD, true))
+	pv.add_child(Kit.label("الخطة", 15, Kit.MUTED))
+	var fh := Kit.hbox(6)
+	pv.add_child(fh)
+	for key in Data.FORMATIONS.keys():
+		var b := Kit.button(Data.FORMATIONS[key]["name"], 15)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var k: String = key
+		b.pressed.connect(func(): _change_formation(k))
+		fh.add_child(b)
+	pv.add_child(Kit.label("الأسلوب", 15, Kit.MUTED))
+	var mh := Kit.hbox(6)
+	pv.add_child(mh)
+	for key in Data.MENTALITIES.keys():
+		var b := Kit.button(Data.MENTALITIES[key]["name"], 15)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var k: String = key
+		b.pressed.connect(func(): _change_mentality(k))
+		mh.add_child(b)
+	var sub := Kit.button("تبديل لاعب", 16)
+	sub.pressed.connect(_open_subs)
+	pv.add_child(sub)
+	var back := Kit.button("كمّل الماتش", 18, true)
+	back.pressed.connect(func():
+		pause_layer.visible = false
+		paused = false
+	)
+	pv.add_child(back)
+	_set_play_buttons(mode == "play")
+
+func _set_play_buttons(on: bool) -> void:
+	for b in play_buttons:
+		b.visible = on
+	if joy_pad != null:
+		joy_pad.visible = on
+
+func _toggle_mode() -> void:
+	mode = "play" if mode == "watch" else "watch"
+	btn_play.text = "شاهد" if mode == "play" else "العب"
+	if mode == "play":
+		controlled = _nearest_actor(0, ball_pos)
+		_show_msg("أنت بتلعب: حرّك اللاعب بالعصا")
+	_set_play_buttons(mode == "play")
+
+func _user_shoot() -> void:
+	if mode != "play" or controlled == null:
+		return
+	if carrier == controlled:
+		_shoot(controlled)
+	elif carrier != null and carrier.team != 0:
+		if controlled.pos.distance_to(carrier.pos) < 2.2:
+			carrier = controlled
+			last_touch = 0
+			_show_msg("استخلاص")
+
+func _user_pass() -> void:
+	if mode != "play" or controlled == null:
+		return
+	if carrier == controlled:
+		var m := _best_pass(controlled)
+		if m != null:
+			_pass(controlled, m)
+		else:
+			_shoot(controlled)
+	elif carrier != null and carrier.team != 0 and controlled.pos.distance_to(carrier.pos) < 2.0:
+		carrier = controlled
+		last_touch = 0
+
+func _change_formation(key: String) -> void:
+	formation[0] = key
+	var slots: Array = Data.FORMATIONS[key]["slots"]
+	var i := 0
+	for a: Actor in actors:
+		if a.team != 0:
+			continue
+		if i < slots.size():
+			a.slot = Vector2(slots[i][1], slots[i][2])
+		i += 1
+	Career.set_formation(key)
+	_show_msg("الخطة: " + Data.FORMATIONS[key]["name"])
+
+func _change_mentality(key: String) -> void:
+	mentality[0] = key
+	Career.set_mentality(key)
+	_show_msg("الأسلوب: " + Data.MENTALITIES[key]["name"])
+
+func _open_coach() -> void:
+	paused = true
+	pause_layer.visible = true
+
+func _open_subs() -> void:
+	for c in pause_layer.get_children():
+		c.visible = false
+	var pv := Kit.vbox(8)
+	pv.set_anchors_preset(Control.PRESET_CENTER)
+	pv.offset_left = -300
+	pv.offset_right = 300
+	pv.offset_top = -320
+	pv.offset_bottom = 320
+	pause_layer.add_child(pv)
+	pv.add_child(Kit.label("اختار اللاعب اللي يدخل", 20, Kit.GOLD, true))
+	var bench := Career.bench()
+	for pl in bench:
+		var b := Kit.button(pl["pos"] + " · " + pl["name"] + " · " + str(pl["ovr"]), 15)
+		var nm: String = pl["name"]
+		b.pressed.connect(func(): _do_sub(nm, pv))
+		pv.add_child(b)
+	var cancel := Kit.button("رجوع", 15)
+	cancel.pressed.connect(func():
+		pv.visible = false
+		pause_layer.get_child(1).visible = true
+	)
+	pv.add_child(cancel)
+
+func _do_sub(in_name: String, panel: VBoxContainer) -> void:
+	var worst: Actor = null
+	for a: Actor in actors:
+		if a.team != 0 or a.is_gk:
+			continue
+		if worst == null or float(a.data.get("ovr", 60)) < float(worst.data.get("ovr", 60)):
+			worst = a
+	if worst == null:
+		return
+	var old_name: String = worst.data.get("name", "")
+	Career.swap_player(in_name, old_name)
+	for pl in Career.squad():
+		if pl["name"] == in_name:
+			worst.data = pl
+			worst.stamina = 100.0
+			worst.base_speed = 4.5 + float(pl["pac"]) * 0.036 + 0.7
+			worst.speed = worst.base_speed
+			break
+	_show_msg("دخل " + in_name)
+	for c in pause_layer.get_children():
+		c.queue_free()
+	pause_layer.visible = false
+	paused = false
+	_build_pause_again()
+
+func _build_pause_again() -> void:
+	var old := pause_layer
+	pause_layer = Control.new()
+	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.visible = false
+	hud.add_child(pause_layer)
+	old.queue_free()
+
+func _draw_joy() -> void:
+	if joy_pad == null:
+		return
+	var c := joy_pad.size * 0.5
+	var r := minf(joy_pad.size.x, joy_pad.size.y) * 0.44
+	joy_pad.draw_circle(c, r, Color(1, 1, 1, 0.06))
+	joy_pad.draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.22), 2.0, true)
+	joy_pad.draw_circle(c + joy * r * 0.82, r * 0.42, Color(0.13, 0.76, 0.42, 0.8))
+
+func _input(event: InputEvent) -> void:
+	if hud == null or mode != "play":
+		return
+	if event is InputEventScreenTouch:
+		_handle_touch(event.position, event.pressed, event.index)
+	elif event is InputEventScreenDrag:
+		_handle_drag(event.position, event.index)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_handle_touch(event.position, event.pressed, 0)
+	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		_handle_drag(event.position, 0)
+
+func _handle_touch(pos: Vector2, pressed: bool, index: int) -> void:
+	if joy_pad == null:
+		return
+	var rect := Rect2(joy_pad.global_position, joy_pad.size)
+	if pressed and rect.has_point(pos):
+		_joy_index = index
+		_handle_drag(pos, index)
+	elif not pressed and index == _joy_index:
+		_joy_index = -1
+		joy = Vector2.ZERO
+		joy_pad.queue_redraw()
+
+func _handle_drag(pos: Vector2, index: int) -> void:
+	if index != _joy_index:
+		return
+	var c := joy_pad.global_position + joy_pad.size * 0.5
+	var r := minf(joy_pad.size.x, joy_pad.size.y) * 0.44
+	var v := (pos - c) / r
+	if v.length() > 1.0:
+		v = v.normalized()
+	joy = v
+	joy_pad.queue_redraw()
+
+func _show_msg(text: String) -> void:
+	if msg_label == null:
+		return
+	msg_label.text = text
+	_msg_time = 1.9
+
+func _update_hud(delta: float) -> void:
+	if clock_label == null:
+		return
+	var mins := int(game_min)
+	var secs := int((game_min - mins) * 60.0)
+	clock_label.text = "%02d:%02d" % [mins, secs]
+	score_label.text = str(score[0]) + " - " + str(score[1])
+	var total := maxf(poss_time[0] + poss_time[1], 0.1)
+	poss_bar.value = poss_time[0] / total * 100.0
+	if _msg_time > 0.0:
+		_msg_time -= delta
+		msg_label.modulate.a = clampf(_msg_time, 0.0, 1.0)
+	else:
+		msg_label.modulate.a = 0.0
+	if mode == "play" and joy_pad != null and joy_pad.visible:
+		joy_pad.queue_redraw()
+
+func _exit_tree() -> void:
+	pass
