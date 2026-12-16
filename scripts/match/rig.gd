@@ -53,7 +53,11 @@ func _axes() -> void:
 		return
 	var inv := skel.global_transform.basis.inverse()
 	_down = (inv * Vector3(0, -1, 0)).normalized()
-	_side = (inv * Vector3(1, 0, 0)).normalized()
+	var fwd := (inv * Vector3(0, 0, 1)).normalized()
+	_side = _down.cross(fwd)
+	if _side.length() < 0.01:
+		_side = (inv * Vector3(1, 0, 0)).normalized()
+	_side = _side.normalized()
 
 ## Point a bone along a direction given in the skeleton's own space. Works
 ## whatever the rest orientation of the rig is.

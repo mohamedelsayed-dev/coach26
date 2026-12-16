@@ -234,7 +234,7 @@ func _deep_pitch_texture() -> ImageTexture:
 		var py := pr.randi_range(0, h - 1)
 		img.set_pixel(px, py, img.get_pixel(px, py).lightened(pr.randf_range(-0.05, 0.06)))
 	var line := Color("f2f6ef")
-	var t := 3
+	var t := 5
 	img.fill_rect(Rect2i(2, 2, w - 4, t), line)
 	img.fill_rect(Rect2i(2, h - 5, w - 4, t), line)
 	img.fill_rect(Rect2i(2, 2, t, h - 4), line)
@@ -949,8 +949,8 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 3.9 if not portrait else 5.5
-	var height := 2.0 if not portrait else 2.85
+	var back := 3.0 if not portrait else 5.0
+	var height := 1.7 if not portrait else 2.6
 	var side := Vector3(-heading.z, 0, heading.x) * 0.95
 	var desired := anchor - heading * back + Vector3(0, height, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
