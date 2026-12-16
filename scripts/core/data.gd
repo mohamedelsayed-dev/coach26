@@ -159,6 +159,25 @@ func make_squad(seed_value: int, rating: int, club_id: String = "") -> Array:
 			squad.append(p)
 	return squad
 
+func make_player(pname: String, pos: String, rating: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(hash(pname + pos))
+	var nm := pname.strip_edges()
+	if nm == "":
+		nm = FIRST_NAMES[rng.randi_range(0, FIRST_NAMES.size() - 1)] + " " + LAST_NAMES[rng.randi_range(0, LAST_NAMES.size() - 1)]
+	var ovr := clampi(rating - 6, 52, 78)
+	var p := {
+		"name": nm, "pos": pos, "age": 18, "ovr": ovr,
+		"pac": clampi(ovr + rng.randi_range(-4, 6), 40, 92),
+		"sho": clampi(ovr + rng.randi_range(-6, 6), 40, 92),
+		"pas": clampi(ovr + rng.randi_range(-6, 6), 40, 92),
+		"def": clampi(ovr + rng.randi_range(-8, 4), 35, 92),
+		"phy": clampi(ovr + rng.randi_range(-6, 6), 40, 92),
+		"stamina": 100.0, "num": 10, "trust": 50, "fans": 50, "fitness": 100.0,
+		"value": _value_of(ovr, 18), "wage": 0.3
+	}
+	return p
+
 func _value_of(ovr: int, age: int) -> float:
 	var peak := 26
 	var factor := 1.0 - clampf(abs(float(age - peak)) / 22.0, 0.0, 0.62)

@@ -13,7 +13,7 @@ const ACCENT := Color("21c36b")
 const ACCENT_DARK := Color("0f7a43")
 const GOLD := Color("f2c14e")
 const DANGER := Color("e8542a")
-const UI_SCALE := 1.6
+const UI_SCALE := 1.0
 
 static func font() -> Font:
 	return load("res://assets/fonts/Cairo.ttf")

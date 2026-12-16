@@ -3,6 +3,14 @@ extends Node3D
 
 signal match_done(hs: int, as_: int)
 
+func my_rating() -> float:
+	var r := 6.0 + float(my_goals) * 1.3 + minf(float(my_touches) * 0.03, 1.2)
+	if score[0] > score[1]:
+		r += 0.4
+	elif score[0] < score[1]:
+		r -= 0.3
+	return clampf(snappedf(r, 0.1), 3.0, 10.0)
+
 const PX := 52.5
 const PZ := 34.0
 const GOAL_HALF := 3.66
@@ -44,6 +52,10 @@ var minimap: Control
 var stamina_bar: ProgressBar
 var poss_time := [1.0, 1.0]
 var dbg := {"pick": 0, "pass": 0, "shot": 0, "null": 0}
+var my_name := ""
+var my_goals := 0
+var my_touches := 0
+var my_actor: Actor = null
 var clock_t := 0.0
 var kicker: Actor = null
 var kick_time := -10.0
@@ -64,6 +76,7 @@ func setup(home: String, away: String, user_mode: String) -> void:
 
 func _ready() -> void:
 	rng.randomize()
+	my_name = Career.player_name()
 	_build_world()
 	_build_teams()
 	_build_ball()
@@ -473,8 +486,13 @@ func _move_actors(delta: float) -> void:
 		a.pos.y = 0.0
 	# user-controlled player
 	if mode == "play":
-		if carrier != null and carrier.team == 0:
-			controlled = carrier
+		if my_actor == null:
+			for a: Actor in actors:
+				if a.team == 0 and str(a.data.get("name", "")) == my_name:
+					my_actor = a
+					break
+		if my_actor != null:
+			controlled = my_actor
 		elif controlled == null or controlled.team != 0:
 			controlled = _nearest_actor(0, ball_pos)
 		if controlled != null:
@@ -683,6 +701,8 @@ func _update_ball(delta: float) -> void:
 					carrier = a
 					last_touch = a.team
 					a.think = rng.randf_range(0.2, 0.7)
+					if a == my_actor:
+						my_touches += 1
 					dbg["pick"] += 1
 					return
 				else:
@@ -724,6 +744,8 @@ func _check_ball_events() -> void:
 			timer = 2.6
 			_show_msg("جووول! " + Data.club_name(team_ids[scoring]))
 			dbg["goal"] = int(dbg.get("goal", 0)) + 1
+			if kicker != null and kicker == my_actor and scoring == 0:
+				my_goals += 1
 			print("GOAL ", Data.club_name(team_ids[scoring]), " at ", snappedf(game_min, 0.1), " -> ", score)
 			carrier = null
 			ball_vel = Vector3.ZERO

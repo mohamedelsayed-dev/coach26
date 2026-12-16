@@ -34,12 +34,28 @@ func _show_menu() -> void:
 	m.theme = Kit.make_theme()
 	add_child(m)
 	current = m
-	m.start_new.connect(_show_club_select)
+	m.start_new.connect(_show_create)
 	m.continue_career.connect(func():
 		if Career.load_save():
 			_show_hub()
 		else:
 			_show_club_select()
+	)
+
+var pending_name := ""
+var pending_pos := "FW"
+
+func _show_create() -> void:
+	_clear()
+	var c: Control = load("res://scripts/screens/create_player.gd").new()
+	c.theme = Kit.make_theme()
+	add_child(c)
+	current = c
+	c.back.connect(_show_menu)
+	c.ready_to_pick.connect(func(pname: String, pos: String):
+		pending_name = pname
+		pending_pos = pos
+		_show_club_select()
 	)
 
 func _show_club_select() -> void:
@@ -49,7 +65,7 @@ func _show_club_select() -> void:
 	add_child(s)
 	current = s
 	s.picked.connect(func(id: String):
-		Career.new_career(id)
+		Career.new_career(id, pending_name, pending_pos)
 		_show_hub()
 	)
 	s.back.connect(_show_menu)
@@ -88,10 +104,13 @@ func _start_match(mode: String) -> void:
 	m.mode = mode
 	add_child(m)
 	current = m
-	m.match_done.connect(_on_match_done)
+	m.match_done.connect(func(hs: int, as_: int):
+		_on_match_done(hs, as_, int(m.my_goals), float(m.my_rating()))
+	)
 
-func _on_match_done(hs: int, as_: int) -> void:
+func _on_match_done(hs: int, as_: int, goals: int = 0, rating: float = 6.0) -> void:
 	Career.finish_round(hs, as_)
+	Career.record_player_match(goals, 0, rating)
 	await get_tree().create_timer(0.3).timeout
 	_show_postmatch()
 

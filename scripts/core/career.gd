@@ -10,19 +10,42 @@ var state: Dictionary = {}
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
-func new_career(club_id: String) -> void:
+func new_career(club_id: String, pname: String = "", pos: String = "FW") -> void:
 	var club: Dictionary = Data.club_by_id(club_id)
 	var ids: Array = []
 	for c in Data.CLUBS:
 		ids.append(c["id"])
+	var squad := Data.make_squad(hash(club_id) % 100000 + 7, int(club["rating"]), club_id)
+	var me := Data.make_player(pname, pos, int(club["rating"]))
+	# put him in the squad in place of the weakest player in his position
+	var replaced := false
+	var worst := -1
+	var worst_ovr := 999
+	for i in range(squad.size()):
+		if squad[i]["pos"] == pos and int(squad[i]["ovr"]) < worst_ovr:
+			worst_ovr = int(squad[i]["ovr"])
+			worst = i
+	if worst >= 0:
+		me["num"] = int(squad[worst]["num"])
+		squad[worst] = me
+		replaced = true
+	if not replaced:
+		squad.append(me)
 	state = {
+		"player": me,
+		"stats": {"apps": 0, "goals": 0, "assists": 0, "rating_sum": 0.0, "ratings": [], "motm": 0},
+		"interest": [],
+		"story": ["أول يوم في النادي. المدرب قالك: فرجني على حاجة."],
+		"decisions": {"training": "balanced", "rest": false, "agent": false, "media": "quiet"},
 		"club": club_id,
 		"season": 1,
 		"round": 0,
 		"budget": float(club["budget"]),
 		"formation": "442",
 		"mentality": "balanced",
-		"squad": Data.make_squad(hash(club_id) % 100000 + 7, int(club["rating"]), club_id),
+		"squad": squad,
+		"contract": 3,
+		"wage": 0.4,
 		"fixtures": Data.build_fixtures(ids),
 		"results": [],
 		"table": {},
@@ -313,6 +336,141 @@ func sell(player_name: String) -> void:
 			save()
 			changed.emit()
 			return
+
+func player() -> Dictionary:
+	return state.get("player", {})
+
+func player_name() -> String:
+	return str(player().get("name", ""))
+
+func stats() -> Dictionary:
+	return state.get("stats", {"apps": 0, "goals": 0, "assists": 0, "rating_sum": 0.0, "ratings": [], "motm": 0})
+
+func avg_rating() -> float:
+	var st := stats()
+	if int(st["apps"]) == 0:
+		return 0.0
+	return float(st["rating_sum"]) / float(st["apps"])
+
+func form_string() -> String:
+	var rs: Array = stats().get("ratings", [])
+	if rs.is_empty():
+		return "-"
+	var last: Array = rs.slice(maxi(rs.size() - 3, 0))
+	var total := 0.0
+	for r in last:
+		total += float(r)
+	var avg := total / float(last.size())
+	if avg >= 7.5:
+		return "نار"
+	if avg >= 6.8:
+		return "كويس"
+	if avg >= 6.0:
+		return "عادي"
+	return "وحش"
+
+func record_player_match(goals: int, assists: int, rating: float) -> void:
+	var st := stats()
+	st["apps"] = int(st["apps"]) + 1
+	st["goals"] = int(st["goals"]) + goals
+	st["assists"] = int(st["assists"]) + assists
+	st["rating_sum"] = float(st["rating_sum"]) + rating
+	var rs: Array = st["ratings"]
+	rs.append(snappedf(rating, 0.1))
+	if rs.size() > 8:
+		rs = rs.slice(rs.size() - 8)
+	st["ratings"] = rs
+	if rating >= 8.0:
+		st["motm"] = int(st["motm"]) + 1
+	state["stats"] = st
+	var p: Dictionary = player()
+	p["trust"] = clampi(int(p.get("trust", 50)) + int(round((rating - 6.5) * 6.0)), 0, 100)
+	p["fans"] = clampi(int(p.get("fans", 50)) + int(round((rating - 6.5) * 4.0)), 0, 100)
+	p["fitness"] = clampf(float(p.get("fitness", 100.0)) - 14.0 + (6.0 if bool(state["decisions"].get("rest", false)) else 0.0), 20.0, 100.0)
+	state["player"] = p
+	_update_interest(rating)
+	_add_story(goals, rating)
+	state["decisions"]["rest"] = false
+	save()
+	changed.emit()
+
+func _update_interest(rating: float) -> void:
+	var list: Array = state.get("interest", [])
+	var mine: String = str(state.get("club", ""))
+	for c in Data.CLUBS:
+		if c["id"] == mine:
+			continue
+		var chance := 0.0
+		if rating >= 7.2:
+			chance = 0.16
+		elif rating >= 6.5:
+			chance = 0.07
+		if float(avg_rating()) >= 7.3:
+			chance += 0.1
+		if randf() < chance:
+			var exists := false
+			for l in list:
+				if l["club"] == c["id"]:
+					exists = true
+			if not exists:
+				list.append({"club": c["id"], "level": c["rating"]})
+	state["interest"] = list
+
+func _add_story(goals: int, rating: float) -> void:
+	var story: Array = state.get("story", [])
+	var line := ""
+	if goals >= 2:
+		line = "اتنين في ماتش واحد. الصحافة بدأت تكتب اسمك."
+	elif goals == 1 and rating >= 7.5:
+		line = "هدف وماتش كبير. المدرب قال إنك جاهز تبدأ أساسي."
+	elif rating >= 7.0:
+		line = "أداء ثابت. الجمهور بيصفق لما تلمس الكورة."
+	elif rating < 5.5:
+		line = "ماتش وحش. في همس في المدرجات."
+	else:
+		line = "ماتش عادي. لسه محتاج لحظة تفرق."
+	story.append(line)
+	if story.size() > 6:
+		story = story.slice(story.size() - 6)
+	state["story"] = story
+
+func decide(kind: String, value) -> void:
+	var d: Dictionary = state.get("decisions", {})
+	var p: Dictionary = player()
+	match kind:
+		"training":
+			d["training"] = value
+			var attr := ""
+			if value == "shooting":
+				attr = "sho"
+			elif value == "passing":
+				attr = "pas"
+			elif value == "fitness":
+				attr = "phy"
+			elif value == "pace":
+				attr = "pac"
+			if attr != "":
+				p[attr] = clampi(int(p.get(attr, 60)) + 1, 30, 99)
+				p["ovr"] = clampi(int(p.get("ovr", 60)) + 1, 30, 95)
+		"rest":
+			d["rest"] = bool(value)
+			if bool(value):
+				p["fitness"] = clampf(float(p.get("fitness", 100.0)) + 18.0, 20.0, 100.0)
+		"media":
+			d["media"] = value
+			if value == "bold":
+				p["fans"] = clampi(int(p.get("fans", 50)) + 8, 0, 100)
+				p["trust"] = clampi(int(p.get("trust", 50)) - 5, 0, 100)
+			elif value == "humble":
+				p["trust"] = clampi(int(p.get("trust", 50)) + 6, 0, 100)
+		"agent":
+			d["agent"] = bool(value)
+			if bool(value):
+				state["budget"] = float(state.get("budget", 0.0)) + 1.5
+	state["decisions"] = d
+	state["player"] = p
+	save()
+	changed.emit()
 
 func season_average() -> String:
 	var rows := table_rows()

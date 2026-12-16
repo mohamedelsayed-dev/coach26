@@ -50,7 +50,19 @@ func _ready() -> void:
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	r.add_child(b)
 	cv.add_child(r)
-	cv.add_child(Kit.label("المركز دلوقتي: " + str(Career.my_position()) + " من " + str(Career.table_rows().size()), 14, Kit.MUTED))
+	var st := Career.stats()
+	var rs: Array = st.get("ratings", [])
+	var my_r := float(rs[rs.size() - 1]) if rs.size() > 0 else 6.0
+	cv.add_child(Kit.label("تقييمك في الماتش: " + String.num(my_r, 1) + " · أهدافك في الموسم: " + str(st.get("goals", 0)), 14, Kit.GOLD))
+	var line := "المدرب: كمّل كده."
+	if my_r >= 8.0:
+		line = "المدرب: ده اللي عايزه منك كل ماتش."
+	elif my_r >= 7.0:
+		line = "المدرب: كويس، بس عايزك أكتر في الجول."
+	elif my_r < 5.5:
+		line = "المدرب: مش كفاية. ليك فرصة تصلحها الأسبوع الجاي."
+	cv.add_child(Kit.label(line, 13, Kit.MUTED))
+	cv.add_child(Kit.label("المركز دلوقتي: " + str(Career.my_position()) + " من " + str(Career.table_rows().size()), 13, Kit.MUTED))
 	v.add_child(card)
 
 	var tp := Kit.panel(Kit.PANEL, 16, Kit.LINE)
