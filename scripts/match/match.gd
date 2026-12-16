@@ -814,6 +814,11 @@ func _update_camera(delta: float) -> void:
 		cam.look_at(look)
 	cam.fov = 65.0 if not portrait else 70.0
 
+var paused := false
+var joy_pad: Control
+var btn_play: Button
+var play_buttons: Array = []
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
