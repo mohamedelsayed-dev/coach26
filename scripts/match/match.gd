@@ -81,24 +81,12 @@ func _build_world() -> void:
 	sm.sky_horizon_color = Color("ff9a6b")
 	sm.ground_horizon_color = Color("6b3f6e")
 	sm.ground_bottom_color = Color("221a33")
-	sm.sun_angle_max = 30.0
-	sm.sun_curve = 0.2
 	sky.sky_material = sm
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 1.15
+	e.ambient_light_energy = 1.3
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
-	e.glow_enabled = true
-	e.glow_intensity = 0.55
-	e.glow_bloom = 0.15
-	e.fog_enabled = true
-	e.fog_light_color = Color("7a5aa8")
-	e.fog_light_energy = 0.6
-	e.fog_density = 0.006
-	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.25
-	e.adjustment_contrast = 1.05
+	e.tonemap_exposure = 1.1
 	env.environment = e
 	add_child(env)
 
@@ -801,7 +789,7 @@ func _build_hud() -> void:
 	add_child(layer)
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hud.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	hud.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.theme = Kit.make_theme()
 	layer.add_child(hud)
@@ -809,7 +797,7 @@ func _build_hud() -> void:
 	var top := Kit.panel(Color(0.05, 0.04, 0.12, 0.72), 18, Color("6fe3ff"))
 	top.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	top.offset_left = 10
-	top.offset_right = 250
+	top.offset_right = 300
 	top.offset_top = 10
 	hud.add_child(top)
 	var tv := Kit.vbox(4)
