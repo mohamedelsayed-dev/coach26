@@ -106,17 +106,17 @@ func _build_world() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_color = Color("1d4a5c")
 	e.ambient_light_sky_contribution = 0.35
-	e.ambient_light_energy = 0.9
+	e.ambient_light_energy = 0.28
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.05
+	e.tonemap_exposure = 0.78
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
-	e.glow_intensity = 0.65
+	e.glow_intensity = 0.5
 	e.glow_strength = 1.0
 	e.glow_bloom = 0.04
-	e.glow_hdr_threshold = 0.85
+	e.glow_hdr_threshold = 1.0
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
 	e.fog_enabled = true
@@ -135,7 +135,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-34, -28, 0)
-	sun.light_energy = 0.75
+	sun.light_energy = 0.45
 	sun.light_color = Color("d7e9ff")
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sun.shadow_enabled = true
@@ -145,7 +145,7 @@ func _build_world() -> void:
 
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-22, 150, 0)
-	rim.light_energy = 0.75
+	rim.light_energy = 0.9
 	rim.light_color = Color("ff9c4a")
 	add_child(rim)
 
@@ -187,11 +187,13 @@ func _stadium() -> void:
 				if m is StandardMaterial3D:
 					var mm: StandardMaterial3D = m.duplicate()
 					if str(c.name).contains("pitch"):
-						mm.roughness = 0.38
-						mm.metallic_specular = 0.75
+						mm.roughness = 0.5
+						mm.metallic_specular = 0.5
+						mm.albedo_color = mm.albedo_color.darkened(0.15)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
-						mm.roughness = 0.9
+						mm.roughness = 0.95
+						mm.albedo_color = mm.albedo_color.darkened(0.55)
 					c.set_surface_override_material(i, mm)
 		for ch in c.get_children():
 			stack.append(ch)
@@ -200,10 +202,10 @@ func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
 		var sp := SpotLight3D.new()
 		sp.light_color = Color("e6f2ff")
-		sp.light_energy = 6.0
+		sp.light_energy = 2.2
 		sp.spot_range = 120.0
-		sp.spot_angle = 42.0
-		sp.spot_attenuation = 0.6
+		sp.spot_angle = 52.0
+		sp.spot_attenuation = 1.0
 		sp.shadow_enabled = false
 		sp.position = Vector3(corner.x * (PX + 14.0), 21.0, corner.z * (PZ + 14.0))
 		add_child(sp)
