@@ -12,6 +12,12 @@ func _ready() -> void:
 	bg.color = Kit.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(bg)
+	if OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("window.location.search", true)
+		if q is String and str(q).contains("dev=match"):
+			Career.new_career("ahly")
+			_start_match("play")
+			return
 	_show_menu()
 
 func _clear() -> void:

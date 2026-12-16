@@ -39,6 +39,9 @@ var score_label: Label
 var msg_label: Label
 var poss_bar: ProgressBar
 var pause_layer: Control
+var fps_tag: Label
+var minimap: Control
+var stamina_bar: ProgressBar
 var poss_time := [1.0, 1.0]
 var dbg := {"pick": 0, "pass": 0, "shot": 0, "null": 0}
 var clock_t := 0.0
@@ -74,34 +77,50 @@ func _build_world() -> void:
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("0b1a2e")
-	sm.sky_horizon_color = Color("2b4a63")
-	sm.ground_horizon_color = Color("1a2a24")
-	sm.ground_bottom_color = Color("0a1410")
-	sm.sun_angle_max = 20.0
+	sm.sky_top_color = Color("3b2a6b")
+	sm.sky_horizon_color = Color("ff9a6b")
+	sm.ground_horizon_color = Color("6b3f6e")
+	sm.ground_bottom_color = Color("221a33")
+	sm.sun_angle_max = 30.0
+	sm.sun_curve = 0.2
 	sky.sky_material = sm
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.9
+	e.ambient_light_energy = 1.15
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.05
 	e.glow_enabled = true
-	e.glow_intensity = 0.35
+	e.glow_intensity = 0.55
+	e.glow_bloom = 0.15
+	e.fog_enabled = true
+	e.fog_light_color = Color("7a5aa8")
+	e.fog_light_energy = 0.6
+	e.fog_density = 0.006
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.25
+	e.adjustment_contrast = 1.05
 	env.environment = e
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -38, 0)
-	sun.light_energy = 1.25
-	sun.light_color = Color("fff2dd")
+	sun.rotation_degrees = Vector3(-46, -34, 0)
+	sun.light_energy = 1.15
+	sun.light_color = Color("ffd9b0")
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-22, 150, 0)
+	rim.light_energy = 1.35
+	rim.light_color = Color("6fe3ff")
+	add_child(rim)
+
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-35, 145, 0)
-	fill.light_energy = 0.35
-	fill.light_color = Color("bcd8ff")
+	fill.rotation_degrees = Vector3(-60, 60, 0)
+	fill.light_energy = 0.5
+	fill.light_color = Color("ff7ad9")
 	add_child(fill)
 
 	var pitch := MeshInstance3D.new()
@@ -143,12 +162,19 @@ func _pitch_texture() -> ImageTexture:
 	var w := 1024
 	var h := 664
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color("2c7a3f"))
+	img.fill(Color("5fbf5a"))
 	for i in range(12):
 		if i % 2 == 0:
 			continue
-		img.fill_rect(Rect2i(int(i * w / 12.0), 0, int(w / 12.0) + 1, h), Color("276f38"))
-	var line := Color("f2f8f4")
+		img.fill_rect(Rect2i(int(i * w / 12.0), 0, int(w / 12.0) + 1, h), Color("53b04f"))
+	var pr := RandomNumberGenerator.new()
+	pr.seed = 9
+	for i in range(26000):
+		var px := pr.randi_range(0, w - 1)
+		var py := pr.randi_range(0, h - 1)
+		var c := img.get_pixel(px, py)
+		img.set_pixel(px, py, c.lightened(pr.randf_range(-0.06, 0.09)))
+	var line := Color("fdfefb")
 	var t := 3
 	var m := 26
 	img.fill_rect(Rect2i(m, m, w - 2 * m, t), line)
@@ -215,10 +241,10 @@ func _stands() -> void:
 	mat.roughness = 1.0
 	mat.uv1_scale = Vector3(6, 2, 1)
 	var specs := [
-		[Vector3(0, 4.0, -PZ - 8.0), Vector3(120, 8, 12)],
-		[Vector3(0, 4.0, PZ + 8.0), Vector3(120, 8, 12)],
-		[Vector3(-PX - 10.0, 4.0, 0), Vector3(12, 8, 76)],
-		[Vector3(PX + 10.0, 4.0, 0), Vector3(12, 8, 76)]
+		[Vector3(0, 7.0, -PZ - 9.0), Vector3(124, 14, 14)],
+		[Vector3(0, 7.0, PZ + 9.0), Vector3(124, 14, 14)],
+		[Vector3(-PX - 11.0, 7.0, 0), Vector3(14, 14, 80)],
+		[Vector3(PX + 11.0, 7.0, 0), Vector3(14, 14, 80)]
 	]
 	for s in specs:
 		var mi := MeshInstance3D.new()
@@ -228,6 +254,25 @@ func _stands() -> void:
 		mi.material_override = mat
 		mi.position = s[0]
 		add_child(mi)
+	var board_mat := StandardMaterial3D.new()
+	board_mat.albedo_color = Color("0d2b46")
+	board_mat.emission_enabled = true
+	board_mat.emission = Color("48c8ff")
+	board_mat.emission_energy_multiplier = 1.6
+	var board_specs := [
+		[Vector3(0, 1.2, -PZ - 1.6), Vector3(104, 2.2, 0.5)],
+		[Vector3(0, 1.2, PZ + 1.6), Vector3(104, 2.2, 0.5)],
+		[Vector3(-PX - 1.6, 1.2, 0), Vector3(0.5, 2.2, 66)],
+		[Vector3(PX + 1.6, 1.2, 0), Vector3(0.5, 2.2, 66)]
+	]
+	for b in board_specs:
+		var bi := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = b[1]
+		bi.mesh = bb
+		bi.material_override = board_mat
+		bi.position = b[0]
+		add_child(bi)
 	var pole_mat := StandardMaterial3D.new()
 	pole_mat.albedo_color = Color("1b2b33")
 	var lamp_mat := StandardMaterial3D.new()
@@ -255,8 +300,8 @@ func _stands() -> void:
 
 func _crowd_texture() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color("101c22"))
-	var palette := [Color("d8dde3"), Color("c8102e"), Color("1a3fa8"), Color("f2c14e"), Color("0f7a3d"), Color("e8542a"), Color("8b95a1")]
+	img.fill(Color("1b2450"))
+	var palette := [Color("cfe4ff"), Color("7ab6ff"), Color("ff8a5c"), Color("ffd166"), Color("b78cff"), Color("ff6fb5"), Color("f4f7ff")]
 	for y in range(64):
 		for x in range(64):
 			if (x + y) % 2 == 0:
@@ -723,14 +768,28 @@ func _update_camera(delta: float) -> void:
 		return
 	var vp := get_viewport().get_visible_rect().size
 	var portrait := vp.y >= vp.x
-	var dist := 40.0 if portrait else 30.0
-	var height := 30.0 if portrait else 20.0
-	var desired := Vector3(ball_pos.x * 0.5, height, dist)
-	cam.position = cam.position.lerp(desired, clampf(delta * 2.2, 0.0, 1.0))
-	var look := Vector3(ball_pos.x * 0.5, 0.6, ball_pos.z * 0.32)
-	if cam.position.distance_to(look) > 1.0:
+	var anchor: Vector3 = ball_pos
+	var heading := Vector3(dirs[0], 0, 0)
+	var focus: Actor = null
+	if mode == "play" and controlled != null:
+		focus = controlled
+		anchor = controlled.pos
+		heading = controlled.facing
+	elif carrier != null:
+		heading = Vector3(dirs[carrier.team], 0, 0)
+	if heading.length() < 0.1:
+		heading = Vector3(1, 0, 0)
+	heading = heading.normalized()
+	var back := 9.5 if portrait else 8.0
+	var height := 4.4 if portrait else 3.9
+	var desired := anchor - heading * back + Vector3(0, height, 0)
+	cam.position = cam.position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
+	var look := anchor + heading * 7.0 + Vector3(0, 0.9, 0)
+	if focus == null:
+		look = ball_pos + heading * 4.0 + Vector3(0, 0.9, 0)
+	if cam.position.distance_to(look) > 0.8:
 		cam.look_at(look)
-	cam.fov = 58.0 if portrait else 50.0
+	cam.fov = 68.0 if portrait else 62.0
 
 var paused := false
 var joy_pad: Control
@@ -747,11 +806,11 @@ func _build_hud() -> void:
 	hud.theme = Kit.make_theme()
 	layer.add_child(hud)
 
-	var top := Kit.panel(Color(0.03, 0.07, 0.05, 0.86), 14, Kit.LINE)
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	var top := Kit.panel(Color(0.05, 0.04, 0.12, 0.72), 18, Color("6fe3ff"))
+	top.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	top.offset_left = 10
-	top.offset_right = -10
-	top.offset_top = 8
+	top.offset_right = 250
+	top.offset_top = 10
 	hud.add_child(top)
 	var tv := Kit.vbox(4)
 	top.add_child(tv)
@@ -771,8 +830,11 @@ func _build_hud() -> void:
 
 	var row2 := Kit.hbox(8)
 	tv.add_child(row2)
-	clock_label = Kit.label("00:00", 15, Kit.ACCENT, true)
+	clock_label = Kit.label("00:00", 15, Color("ffd166"), true)
 	row2.add_child(clock_label)
+	var fps_label := Kit.label("", 10, Color(1, 1, 1, 0.45))
+	row2.add_child(fps_label)
+	fps_tag = fps_label
 	poss_bar = ProgressBar.new()
 	poss_bar.min_value = 0
 	poss_bar.max_value = 100
@@ -884,6 +946,32 @@ func _build_hud() -> void:
 		paused = false
 	)
 	pv.add_child(back)
+	minimap = Control.new()
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	minimap.offset_left = -186
+	minimap.offset_right = -12
+	minimap.offset_top = -128
+	minimap.offset_bottom = -14
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.draw.connect(func(): _draw_minimap())
+	hud.add_child(minimap)
+
+	var st_wrap := Kit.panel(Color(0.05, 0.04, 0.12, 0.6), 12, Color(0, 0, 0, 0))
+	st_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	st_wrap.offset_left = -110
+	st_wrap.offset_right = 110
+	st_wrap.offset_top = -54
+	st_wrap.offset_bottom = -18
+	hud.add_child(st_wrap)
+	stamina_bar = ProgressBar.new()
+	stamina_bar.min_value = 0
+	stamina_bar.max_value = 100
+	stamina_bar.value = 100
+	stamina_bar.show_percentage = false
+	stamina_bar.custom_minimum_size = Vector2(0, 10)
+	stamina_bar.add_theme_stylebox_override("fill", Kit.box(Color("ffd166"), 6))
+	stamina_bar.add_theme_stylebox_override("background", Kit.box(Color(0, 0, 0, 0.35), 6))
+	st_wrap.add_child(stamina_bar)
 	_set_play_buttons(mode == "play")
 
 func _set_play_buttons(on: bool) -> void:
@@ -898,6 +986,32 @@ func _toggle_mode() -> void:
 	if mode == "play":
 		controlled = _nearest_actor(0, ball_pos)
 		_show_msg("أنت بتلعب: حرّك اللاعب بالعصا")
+	minimap = Control.new()
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	minimap.offset_left = -186
+	minimap.offset_right = -12
+	minimap.offset_top = -128
+	minimap.offset_bottom = -14
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.draw.connect(func(): _draw_minimap())
+	hud.add_child(minimap)
+
+	var st_wrap := Kit.panel(Color(0.05, 0.04, 0.12, 0.6), 12, Color(0, 0, 0, 0))
+	st_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	st_wrap.offset_left = -110
+	st_wrap.offset_right = 110
+	st_wrap.offset_top = -54
+	st_wrap.offset_bottom = -18
+	hud.add_child(st_wrap)
+	stamina_bar = ProgressBar.new()
+	stamina_bar.min_value = 0
+	stamina_bar.max_value = 100
+	stamina_bar.value = 100
+	stamina_bar.show_percentage = false
+	stamina_bar.custom_minimum_size = Vector2(0, 10)
+	stamina_bar.add_theme_stylebox_override("fill", Kit.box(Color("ffd166"), 6))
+	stamina_bar.add_theme_stylebox_override("background", Kit.box(Color(0, 0, 0, 0.35), 6))
+	st_wrap.add_child(stamina_bar)
 	_set_play_buttons(mode == "play")
 
 func _user_shoot() -> void:
@@ -1047,6 +1161,24 @@ func _handle_drag(pos: Vector2, index: int) -> void:
 	joy = v
 	joy_pad.queue_redraw()
 
+func _draw_minimap() -> void:
+	if minimap == null:
+		return
+	var r := minimap.size
+	minimap.draw_rect(Rect2(Vector2.ZERO, r), Color(0.05, 0.04, 0.12, 0.55), true)
+	minimap.draw_rect(Rect2(Vector2(4, 4), r - Vector2(8, 8)), Color(0.36, 0.75, 0.35, 0.9), false, 2.0)
+	minimap.draw_line(Vector2(r.x * 0.5, 4), Vector2(r.x * 0.5, r.y - 4), Color(1, 1, 1, 0.5), 1.5)
+	var to_map := func(p: Vector3) -> Vector2:
+		return Vector2(4.0 + (p.x + PX) / (PX * 2.0) * (r.x - 8.0), 4.0 + (p.z + PZ) / (PZ * 2.0) * (r.y - 8.0))
+	for a: Actor in actors:
+		var c := Color("#" + Data.club_by_id(team_ids[a.team])["c1"])
+		if a.team == 1:
+			c = Color("#ff8a5c")
+		if a == controlled:
+			c = Color("ffd166")
+		minimap.draw_circle(to_map.call(a.pos), 3.0, c)
+	minimap.draw_circle(to_map.call(ball_pos), 2.6, Color(1, 1, 1))
+
 func _show_msg(text: String) -> void:
 	if msg_label == null:
 		return
@@ -1069,6 +1201,12 @@ func _update_hud(delta: float) -> void:
 		msg_label.modulate.a = 0.0
 	if mode == "play" and joy_pad != null and joy_pad.visible:
 		joy_pad.queue_redraw()
+	if minimap != null:
+		minimap.queue_redraw()
+	if fps_tag != null:
+		fps_tag.text = str(Engine.get_frames_per_second()) + " fps"
+	if stamina_bar != null:
+		stamina_bar.value = controlled.stamina if controlled != null else 100.0
 
 func _exit_tree() -> void:
 	pass
