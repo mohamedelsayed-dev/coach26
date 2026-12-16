@@ -109,7 +109,7 @@ func _build_world() -> void:
 	e.ambient_light_energy = 0.35
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.95
+	e.tonemap_exposure = 0.82
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
@@ -202,7 +202,7 @@ func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
 		var sp := SpotLight3D.new()
 		sp.light_color = Color("e6f2ff")
-		sp.light_energy = 12.0
+		sp.light_energy = 5.5
 		sp.spot_range = 85.0
 		sp.spot_angle = 48.0
 		sp.spot_attenuation = 0.55
