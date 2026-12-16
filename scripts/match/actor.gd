@@ -17,18 +17,17 @@ var number := 1
 var think := 0.0
 var has_ball := false
 
-var human: Human
+var human: Rig
 var _phase := 0.0
+var kick_t := -1.0
 var _tag: Label3D
 var _back: Label3D
 
 func build(kit: Color, kit2: Color, gk_kit: Color, look: Dictionary) -> void:
 	number = int(look.get("number", 1))
-	human = Human.new()
+	human = Rig.new()
 	add_child(human)
-	var t := look.duplicate()
-	t["is_gk"] = is_gk
-	human.build(kit, kit2, gk_kit, t)
+	human.build(kit, kit2, is_gk, number)
 
 	_back = Label3D.new()
 	_back.font = Kit.font()
@@ -58,20 +57,10 @@ func animate(delta: float, moving_speed: float) -> void:
 	if human == null:
 		return
 	if moving_speed > 0.4:
-		_phase += delta * (2.4 + moving_speed * 0.75)
-		var sw := sin(_phase) * clampf(moving_speed / 7.0, 0.25, 1.0)
-		human.leg_l.rotation.x = sw * 0.95
-		human.leg_r.rotation.x = -sw * 0.95
-		human.arm_l.rotation.x = -sw * 0.7
-		human.arm_r.rotation.x = sw * 0.7
-		human.body.position.y = absf(sin(_phase * 2.0)) * 0.035
+		_phase += delta * (2.2 + moving_speed * 0.95)
 	else:
 		_phase = 0.0
-		human.leg_l.rotation.x = lerpf(human.leg_l.rotation.x, 0.0, delta * 8.0)
-		human.leg_r.rotation.x = lerpf(human.leg_r.rotation.x, 0.0, delta * 8.0)
-		human.arm_l.rotation.x = lerpf(human.arm_l.rotation.x, 0.0, delta * 8.0)
-		human.arm_r.rotation.x = lerpf(human.arm_r.rotation.x, 0.0, delta * 8.0)
-		human.body.position.y = lerpf(human.body.position.y, 0.0, delta * 8.0)
+	human.pose(_phase, moving_speed, kick_t)
 	position = pos
 	if facing.length() > 0.01:
 		var yaw := atan2(facing.x, facing.z)
