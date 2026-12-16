@@ -802,9 +802,9 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 3.4 if not portrait else 4.0
-	var height := 1.95 if not portrait else 2.2
-	var side := Vector3(-heading.z, 0, heading.x) * 0.55
+	var back := 4.6 if not portrait else 5.2
+	var height := 2.35 if not portrait else 2.7
+	var side := Vector3(-heading.z, 0, heading.x) * 0.95
 	var desired := anchor - heading * back + Vector3(0, height, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
 	var look := anchor + heading * 7.0 + Vector3(0, 1.62, 0) + side * 0.35
