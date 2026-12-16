@@ -23,18 +23,19 @@ func _ready() -> void:
 	margin.add_theme_constant_override("margin_top", 12)
 	margin.add_theme_constant_override("margin_bottom", 12)
 	add_child(margin)
+	var page := ScrollContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(page)
 	var root := Kit.vbox(8)
-	margin.add_child(root)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(root)
 	root.add_child(_header())
 	root.add_child(_next_match_card())
 	root.add_child(_tab_bar())
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
 	_content = Kit.vbox(8)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_content)
+	root.add_child(_content)
 	Career.changed.connect(_refresh)
 	_refresh()
 
@@ -53,10 +54,13 @@ func _header() -> Control:
 	v.add_child(Kit.label(Data.club_name(str(Career.state["club"])) + " · جولة " + str(mini(Career.round_index() + 1, Career.fixtures().size())), 12, Kit.MUTED))
 	h.add_child(v)
 	var rate := Kit.vbox(0)
+	rate.custom_minimum_size = Vector2(46, 0)
 	var ov := Kit.label(str(Career.player().get("ovr", 60)), 24, Kit.ACCENT, true)
+	ov.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ov.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rate.add_child(ov)
 	var rl := Kit.label("تقييم", 10, Kit.MUTED)
+	rl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rate.add_child(rl)
 	h.add_child(rate)
