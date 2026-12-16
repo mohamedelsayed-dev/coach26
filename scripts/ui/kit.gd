@@ -66,6 +66,8 @@ static func label(text: String, size: int = 17, color: Color = TEXT, bold: bool 
 	if bold:
 		l.add_theme_font_override("font", bold_font())
 	l.add_theme_constant_override("line_spacing", 4)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 static func button(text: String, size: int = 18, accent: bool = false) -> Button:
