@@ -106,7 +106,7 @@ func _build_world() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_color = Color("1d4a5c")
 	e.ambient_light_sky_contribution = 0.35
-	e.ambient_light_energy = 0.28
+	e.ambient_light_energy = 0.18
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 0.7
@@ -121,8 +121,8 @@ func _build_world() -> void:
 
 	e.fog_enabled = true
 	e.fog_light_color = Color("2f5f78")
-	e.fog_light_energy = 0.4
-	e.fog_density = 0.0035
+	e.fog_light_energy = 0.22
+	e.fog_density = 0.0016
 	e.fog_sky_affect = 0.0
 
 	e.adjustment_enabled = true
@@ -189,7 +189,7 @@ func _stadium() -> void:
 					if str(c.name).contains("pitch"):
 						mm.roughness = 0.62
 						mm.metallic_specular = 0.15
-						mm.albedo_color = mm.albedo_color.darkened(0.38)
+						mm.albedo_color = mm.albedo_color.darkened(0.62)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
 						mm.roughness = 0.95
