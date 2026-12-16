@@ -75,7 +75,7 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("ff00aa")
+	e.background_color = Color("3b2a6b")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("b9a6ff")
 	e.ambient_light_energy = 1.5
@@ -132,17 +132,6 @@ func _build_world() -> void:
 
 	_goals()
 	_stands()
-
-	var probe := MeshInstance3D.new()
-	var pbm := BoxMesh.new()
-	pbm.size = Vector3(6, 6, 6)
-	probe.mesh = pbm
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color("00ff88")
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	probe.material_override = pmat
-	probe.position = Vector3(0, 3, 0)
-	add_child(probe)
 
 	cam = Camera3D.new()
 	cam.fov = 52.0
@@ -425,8 +414,6 @@ func _process(delta: float) -> void:
 		"fulltime":
 			pass
 	_update_camera(delta)
-	if Engine.get_process_frames() % 120 == 0:
-		print("DBG cam=", cam.position, " look_target=", ball_pos, " mode=", mode, " controlled=", (controlled != null))
 	_update_hud(delta)
 	for a: Actor in actors:
 		a.animate(delta, a.get_meta("moved", 0.0))
