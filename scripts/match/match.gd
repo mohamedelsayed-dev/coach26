@@ -11,8 +11,8 @@ func my_rating() -> float:
 		r -= 0.3
 	return clampf(snappedf(r, 0.1), 3.0, 10.0)
 
-const PX := 52.5
-const PZ := 34.0
+const PX := 34.0
+const PZ := 22.0
 const GOAL_HALF := 3.66
 const GOAL_H := 2.44
 const BALL_R := 0.11
@@ -56,6 +56,7 @@ var my_name := ""
 var my_goals := 0
 var my_touches := 0
 var my_actor: Actor = null
+var goal_cut := 0.0
 var clock_t := 0.0
 var kicker: Actor = null
 var kick_time := -10.0
@@ -414,6 +415,7 @@ func _process(delta: float) -> void:
 				state = "play"
 		"goal":
 			timer -= delta
+			goal_cut = maxf(goal_cut - delta, 0.0)
 			_idle_actors(delta)
 			if timer <= 0.0:
 				_kickoff(last_touch)
@@ -741,7 +743,8 @@ func _check_ball_events() -> void:
 			score[scoring] += 1
 			last_touch = 1 - scoring
 			state = "goal"
-			timer = 2.6
+			timer = 5.0
+			goal_cut = 3.4
 			_show_msg("جووول! " + Data.club_name(team_ids[scoring]))
 			dbg["goal"] = int(dbg.get("goal", 0)) + 1
 			if kicker != null and kicker == my_actor and scoring == 0:
@@ -784,21 +787,32 @@ func _update_camera(delta: float) -> void:
 	if heading.length() < 0.1:
 		heading = Vector3(1, 0, 0)
 	heading = heading.normalized()
-	var back := 9.5 if portrait else 8.0
-	var height := 4.4 if portrait else 3.9
-	var desired := anchor - heading * back + Vector3(0, height, 0)
-	cam.position = cam.position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
-	var look := anchor + heading * 7.0 + Vector3(0, 0.9, 0)
+	# blend the heading toward the ball so the camera swings with play
+	var to_ball := anchor.direction_to(ball_pos)
+	to_ball.y = 0
+	if to_ball.length() > 0.1:
+		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
+	var back := 5.5 if not portrait else 6.5
+	var height := 4.6 if not portrait else 5.4
+	var side := Vector3(-heading.z, 0, heading.x) * 1.1
+	var desired := anchor - heading * back + Vector3(0, height, 0) + side
+	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
+	var look := anchor + heading * 8.0 + Vector3(0, 1.2, 0) + side * 0.4
 	if focus == null:
-		look = ball_pos + heading * 4.0 + Vector3(0, 0.9, 0)
+		look = ball_pos + heading * 5.0 + Vector3(0, 1.0, 0)
+	if state == "goal" and goal_cut > 0.0:
+		var gx: float = dirs[0] * (PX - 1.2)
+		var gz := signf(ball_pos.z) * 0.5
+		var cut_pos := Vector3(gx, 1.9, gz)
+		cam.position = cam.position.lerp(cut_pos, clampf(delta * 4.0, 0.0, 1.0))
+		var cut_look := Vector3(0, 1.4, -gz * 4.0)
+		if cam.position.distance_to(cut_look) > 0.8:
+			cam.look_at(cut_look)
+		cam.fov = 78.0
+		return
 	if cam.position.distance_to(look) > 0.8:
 		cam.look_at(look)
-	cam.fov = 68.0 if portrait else 62.0
-
-var paused := false
-var joy_pad: Control
-var btn_play: Button
-var play_buttons: Array = []
+	cam.fov = 65.0 if not portrait else 70.0
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -810,52 +824,45 @@ func _build_hud() -> void:
 	hud.theme = Kit.make_theme()
 	layer.add_child(hud)
 
-	var top := Kit.panel(Color(0.05, 0.04, 0.12, 0.72), 18, Color("6fe3ff"))
-	top.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	top.offset_left = 10
-	top.offset_right = 340
-	top.offset_top = 10
+	var top := Kit.panel(Color(0.04, 0.05, 0.09, 0.82), 10, Color("6fe3ff"))
+	top.anchor_left = 0.031
+	top.anchor_top = 0.047
+	top.anchor_right = 0.181
+	top.anchor_bottom = 0.117
+	top.offset_left = 0
+	top.offset_top = 0
+	top.offset_right = 0
+	top.offset_bottom = 0
 	hud.add_child(top)
-	var tv := Kit.vbox(4)
+	var tv := Kit.hbox(8)
 	top.add_child(tv)
-
-	var row := Kit.hbox(8)
-	tv.add_child(row)
-	var home_l := Kit.label(Data.club_name(home_id), 18, Color("#" + Data.club_by_id(home_id)["c1"]).lightened(0.35), true)
-	home_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(home_l)
-	score_label = Kit.label("0 - 0", 30, Kit.TEXT, true)
-	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(score_label)
-	var away_l := Kit.label(Data.club_name(away_id), 18, Color("#" + Data.club_by_id(away_id)["c1"]).lightened(0.35), true)
-	away_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	away_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.add_child(away_l)
-
-	var row2 := Kit.hbox(8)
-	tv.add_child(row2)
 	clock_label = Kit.label("00:00", 15, Color("ffd166"), true)
-	row2.add_child(clock_label)
-	var fps_label := Kit.label("", 10, Color(1, 1, 1, 0.45))
-	row2.add_child(fps_label)
-	fps_tag = fps_label
-	poss_bar = ProgressBar.new()
-	poss_bar.min_value = 0
-	poss_bar.max_value = 100
-	poss_bar.value = 50
-	poss_bar.show_percentage = false
-	poss_bar.custom_minimum_size = Vector2(0, 8)
-	poss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	poss_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row2.add_child(poss_bar)
-	btn_play = Kit.button("العب", 13)
-	btn_play.custom_minimum_size = Vector2(72, 34)
+	tv.add_child(clock_label)
+	score_label = Kit.label("0 - 0", 20, Kit.TEXT, true)
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(score_label)
+
+	var top_right := Kit.hbox(6)
+	top_right.anchor_left = 0.80
+	top_right.anchor_top = 0.047
+	top_right.anchor_right = 0.985
+	top_right.anchor_bottom = 0.117
+	hud.add_child(top_right)
+	btn_play = Kit.button("العب", 12)
+	btn_play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_play.pressed.connect(_toggle_mode)
-	row2.add_child(btn_play)
-	var btn_t := Kit.button("تكتيك", 13)
-	btn_t.custom_minimum_size = Vector2(72, 34)
+	top_right.add_child(btn_play)
+	var btn_t := Kit.button("تكتيك", 12)
+	btn_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_t.pressed.connect(_open_coach)
-	row2.add_child(btn_t)
+	top_right.add_child(btn_t)
+	fps_tag = Kit.label("", 9, Color(1, 1, 1, 0.4))
+	fps_tag.anchor_left = 0.47
+	fps_tag.anchor_top = 0.02
+	fps_tag.anchor_right = 0.6
+	fps_tag.anchor_bottom = 0.05
+	hud.add_child(fps_tag)
 
 	msg_label = Kit.label("", 26, Kit.GOLD, true)
 	msg_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -952,20 +959,23 @@ func _build_hud() -> void:
 	pv.add_child(back)
 	minimap = Control.new()
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -172
-	minimap.offset_right = -14
-	minimap.offset_top = -300
-	minimap.offset_bottom = -206
+	minimap.anchor_left = 1.0
+	minimap.anchor_top = 1.0
+	minimap.anchor_right = 1.0
+	minimap.anchor_bottom = 1.0
+	minimap.offset_left = -24 - 120
+	minimap.offset_right = -24
+	minimap.offset_top = -24 - 120
+	minimap.offset_bottom = -24
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(func(): _draw_minimap())
 	hud.add_child(minimap)
 
 	var st_wrap := Kit.panel(Color(0.05, 0.04, 0.12, 0.6), 12, Color(0, 0, 0, 0))
-	st_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	st_wrap.offset_left = -110
-	st_wrap.offset_right = 110
-	st_wrap.offset_top = -54
-	st_wrap.offset_bottom = -18
+	st_wrap.anchor_left = 0.41
+	st_wrap.anchor_right = 0.59
+	st_wrap.anchor_top = 0.89
+	st_wrap.anchor_bottom = 0.945
 	hud.add_child(st_wrap)
 	stamina_bar = ProgressBar.new()
 	stamina_bar.min_value = 0
@@ -992,20 +1002,23 @@ func _toggle_mode() -> void:
 		_show_msg("أنت بتلعب: حرّك اللاعب بالعصا")
 	minimap = Control.new()
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -172
-	minimap.offset_right = -14
-	minimap.offset_top = -300
-	minimap.offset_bottom = -206
+	minimap.anchor_left = 1.0
+	minimap.anchor_top = 1.0
+	minimap.anchor_right = 1.0
+	minimap.anchor_bottom = 1.0
+	minimap.offset_left = -24 - 120
+	minimap.offset_right = -24
+	minimap.offset_top = -24 - 120
+	minimap.offset_bottom = -24
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(func(): _draw_minimap())
 	hud.add_child(minimap)
 
 	var st_wrap := Kit.panel(Color(0.05, 0.04, 0.12, 0.6), 12, Color(0, 0, 0, 0))
-	st_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	st_wrap.offset_left = -110
-	st_wrap.offset_right = 110
-	st_wrap.offset_top = -54
-	st_wrap.offset_bottom = -18
+	st_wrap.anchor_left = 0.41
+	st_wrap.anchor_right = 0.59
+	st_wrap.anchor_top = 0.89
+	st_wrap.anchor_bottom = 0.945
 	hud.add_child(st_wrap)
 	stamina_bar = ProgressBar.new()
 	stamina_bar.min_value = 0
@@ -1169,18 +1182,22 @@ func _draw_minimap() -> void:
 	if minimap == null:
 		return
 	var r := minimap.size
-	minimap.draw_rect(Rect2(Vector2.ZERO, r), Color(0.05, 0.04, 0.12, 0.55), true)
-	minimap.draw_rect(Rect2(Vector2(4, 4), r - Vector2(8, 8)), Color(0.36, 0.75, 0.35, 0.9), false, 2.0)
-	minimap.draw_line(Vector2(r.x * 0.5, 4), Vector2(r.x * 0.5, r.y - 4), Color(1, 1, 1, 0.5), 1.5)
+	var c := r * 0.5
+	var rad := minf(r.x, r.y) * 0.48
+	minimap.draw_circle(c, rad, Color(0.04, 0.05, 0.09, 0.62))
+	minimap.draw_arc(c, rad, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
+	var inner := rad * 0.82
+	minimap.draw_rect(Rect2(c - Vector2(inner, inner * 0.62), Vector2(inner * 2.0, inner * 1.24)), Color(1, 1, 1, 0.18), false, 1.5)
+	minimap.draw_line(Vector2(c.x, c.y - inner * 0.62), Vector2(c.x, c.y + inner * 0.62), Color(1, 1, 1, 0.18), 1.0)
 	var to_map := func(p: Vector3) -> Vector2:
-		return Vector2(4.0 + (p.x + PX) / (PX * 2.0) * (r.x - 8.0), 4.0 + (p.z + PZ) / (PZ * 2.0) * (r.y - 8.0))
+		return c + Vector2((p.x / PX) * inner, (p.z / PZ) * inner * 0.62)
 	for a: Actor in actors:
-		var c := Color("#" + Data.club_by_id(team_ids[a.team])["c1"])
+		var col := Color("#" + Data.club_by_id(team_ids[a.team])["c1"])
 		if a.team == 1:
-			c = Color("#ff8a5c")
-		if a == controlled:
-			c = Color("ffd166")
-		minimap.draw_circle(to_map.call(a.pos), 3.0, c)
+			col = Color("#ff8a5c")
+		if a == my_actor:
+			col = Color("ffd166")
+		minimap.draw_circle(to_map.call(a.pos), 3.2, col)
 	minimap.draw_circle(to_map.call(ball_pos), 2.6, Color(1, 1, 1))
 
 func _show_msg(text: String) -> void:
