@@ -1014,10 +1014,21 @@ func _update_camera(delta: float) -> void:
 		if cam.position.distance_to(cut_look) > 0.8:
 			cam.look_at(cut_look)
 		cam.fov = 78.0
+		_hide_near_camera()
 		return
 	if cam.position.distance_to(look) > 0.8:
 		cam.look_at(look)
 	cam.fov = 65.0 if not portrait else 70.0
+	_hide_near_camera()
+
+## Nothing should fill the lens: a player standing between the camera and the
+## controlled player is hidden until the camera swings clear of them.
+func _hide_near_camera() -> void:
+	for a: Actor in actors:
+		if a == null:
+			continue
+		var d := a.pos.distance_to(cam.position)
+		a.visible = d > 2.6
 
 var paused := false
 var joy_pad: Control
