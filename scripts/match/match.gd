@@ -78,15 +78,15 @@ func _build_world() -> void:
 	e.background_color = Color("3b2a6b")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("b9a6ff")
-	e.ambient_light_energy = 1.5
+	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.1
+	e.tonemap_exposure = 0.85
 	env.environment = e
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46, -34, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 0.85
 	sun.light_color = Color("ffd9b0")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
@@ -95,13 +95,13 @@ func _build_world() -> void:
 
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-22, 150, 0)
-	rim.light_energy = 1.35
+	rim.light_energy = 0.8
 	rim.light_color = Color("6fe3ff")
 	add_child(rim)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-60, 60, 0)
-	fill.light_energy = 0.5
+	fill.light_energy = 0.3
 	fill.light_color = Color("ff7ad9")
 	add_child(fill)
 
@@ -791,7 +791,7 @@ func _build_hud() -> void:
 	var top := Kit.panel(Color(0.05, 0.04, 0.12, 0.72), 18, Color("6fe3ff"))
 	top.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	top.offset_left = 10
-	top.offset_right = 300
+	top.offset_right = 340
 	top.offset_top = 10
 	hud.add_child(top)
 	var tv := Kit.vbox(4)
@@ -930,10 +930,10 @@ func _build_hud() -> void:
 	pv.add_child(back)
 	minimap = Control.new()
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -186
-	minimap.offset_right = -12
-	minimap.offset_top = -128
-	minimap.offset_bottom = -14
+	minimap.offset_left = -172
+	minimap.offset_right = -14
+	minimap.offset_top = -300
+	minimap.offset_bottom = -206
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(func(): _draw_minimap())
 	hud.add_child(minimap)
@@ -970,10 +970,10 @@ func _toggle_mode() -> void:
 		_show_msg("أنت بتلعب: حرّك اللاعب بالعصا")
 	minimap = Control.new()
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -186
-	minimap.offset_right = -12
-	minimap.offset_top = -128
-	minimap.offset_bottom = -14
+	minimap.offset_left = -172
+	minimap.offset_right = -14
+	minimap.offset_top = -300
+	minimap.offset_bottom = -206
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(func(): _draw_minimap())
 	hud.add_child(minimap)
