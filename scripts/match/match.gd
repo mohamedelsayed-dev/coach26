@@ -26,6 +26,7 @@ var ball: MeshInstance3D
 var ball_pos := Vector3.ZERO
 var ball_vel := Vector3.ZERO
 var carrier: Actor = null
+var team_size := 5
 var last_touch := 0
 var score := [0, 0]
 var game_min := 0.0
@@ -39,6 +40,9 @@ var mode := "watch"
 var controlled: Actor = null
 var joy := Vector2.ZERO
 var sprinting := false
+var charge := 0.0
+var charging := false
+var slide_t := 0.0
 var rng := RandomNumberGenerator.new()
 var cam: Camera3D
 var hud: Control
@@ -119,6 +123,16 @@ func _build_world() -> void:
 	e.glow_hdr_threshold = 1.0
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
+	# Forward+ only features: ignored by the web Compatibility build, active on Android.
+	e.sdfgi_enabled = true
+	e.sdfgi_use_occlusion = true
+	e.sdfgi_bounce_feedback = 0.5
+	e.volumetric_fog_enabled = true
+	e.volumetric_fog_density = 0.012
+	e.volumetric_fog_albedo = Color("c9d8e8")
+	e.volumetric_fog_emission = Color("1a2a38")
+	e.volumetric_fog_length = 90.0
+
 	e.ssao_enabled = true
 	e.ssao_radius = 2.2
 	e.ssao_intensity = 2.4
@@ -170,6 +184,12 @@ func _build_world() -> void:
 	cam.fov = 52.0
 	cam.near = 0.5
 	cam.far = 400.0
+	var attrs := CameraAttributesPractical.new()
+	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_far_distance = 42.0
+	attrs.dof_blur_far_transition = 30.0
+	attrs.dof_blur_near_enabled = false
+	cam.attributes = attrs
 	add_child(cam)
 	cam.current = true
 	_vignette()
@@ -479,7 +499,8 @@ func _build_teams() -> void:
 		var kit := Color("#" + club["c1"])
 		var kit2 := Color("#" + club["c2"])
 		var gk_kit := Color("243447") if t == 0 else Color("f2c14e")
-		var slots: Array = Data.FORMATIONS[formation[t]]["slots"]
+		var fkey: String = ("S%d" % team_size) if team_size < 11 else str(formation[t])
+		var slots: Array = Data.FORMATIONS[fkey]["slots"]
 		var xi := _order_xi(squads[t], slots)
 		for i in range(slots.size()):
 			var a := Actor.new()
@@ -563,6 +584,10 @@ func _kickoff(team: int) -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if charging:
+		charge = minf(charge + delta / 0.9, 1.0)
+	if slide_t > 0.0:
+		slide_t = maxf(slide_t - delta, 0.0)
 	clock_t += delta
 	match state:
 		"kickoff":
@@ -812,7 +837,7 @@ func _pass(a: Actor, m: Actor) -> void:
 	kick_time = clock_t
 	dbg["pass"] += 1
 
-func _shoot(a: Actor) -> void:
+func _shoot(a: Actor, power: float = 1.0) -> void:
 	var d: float = dirs[a.team]
 	var target_z := rng.randf_range(-GOAL_HALF + 0.5, GOAL_HALF - 0.5)
 	var target_y := rng.randf_range(0.35, GOAL_H - 0.35)
@@ -820,13 +845,13 @@ func _shoot(a: Actor) -> void:
 	var flat := Vector3(target.x - a.pos.x, 0.0, target.z - a.pos.z)
 	var dist := flat.length()
 	var dir := flat.normalized()
-	var power := clampf(16.0 + dist * 0.55, 18.0, 32.0)
-	var t := dist / power
+	var shot_speed := clampf((16.0 + dist * 0.55) * power, 18.0, 44.0)
+	var t := dist / shot_speed
 	var vy := (target.y - 0.3) / maxf(t, 0.05) + 0.5 * 21.0 * t
 	carrier = null
 	ball_pos = a.pos + dir * 0.55
 	ball_pos.y = 0.3
-	ball_vel = dir * power + Vector3(0, clampf(vy, 0.2, 6.0), 0)
+	ball_vel = dir * shot_speed + Vector3(0, clampf(vy, 0.2, 6.0), 0)
 	last_touch = a.team
 	shots[a.team] += 1
 	kicker = a
@@ -835,47 +860,58 @@ func _shoot(a: Actor) -> void:
 	a.facing = dir
 
 func _update_ball(delta: float) -> void:
-	if carrier != null:
-		ball_pos = carrier.pos + carrier.facing * 0.55
+	# The ball is always a free body. Nothing glues it to a player; a nearby
+	# player only nudges it, so dribbling is pushing the ball into space.
+	ball_vel.y -= 21.0 * delta
+	ball_pos += ball_vel * delta
+	if ball_pos.y <= BALL_R:
 		ball_pos.y = BALL_R
-		ball_vel = carrier.facing * maxf(carrier.get_meta("moved", 3.0), 2.0)
-	else:
-		ball_vel.y -= 21.0 * delta
-		ball_pos += ball_vel * delta
-		if ball_pos.y <= BALL_R:
-			ball_pos.y = BALL_R
-			if ball_vel.y < -0.4:
-				ball_vel.y = -ball_vel.y * 0.48
+		if ball_vel.y < -0.4:
+			ball_vel.y = -ball_vel.y * 0.48
+		else:
+			ball_vel.y = 0.0
+		var f := clampf(1.0 - 1.9 * delta, 0.0, 1.0)
+		ball_vel.x *= f
+		ball_vel.z *= f
+
+	var near: Actor = null
+	var near_d := 1e9
+	for a: Actor in actors:
+		if a == kicker and clock_t - kick_time < 0.3:
+			continue
+		var dist := a.pos.distance_to(Vector3(ball_pos.x, 0, ball_pos.z))
+		if dist < near_d:
+			near_d = dist
+			near = a
+
+	if near != null and near_d < 1.35 and ball_pos.y < 1.3:
+		if near.is_gk and absf(near.pos.x) > PX - 14.0 and ball_vel.length() > 16.0:
+			if rng.randf() < 0.55:
+				carrier = near
+				last_touch = near.team
+				ball_vel *= 0.2
+				_show_msg("تصدي!")
 			else:
-				ball_vel.y = 0.0
-			var f := clampf(1.0 - 1.9 * delta, 0.0, 1.0)
-			ball_vel.x *= f
-			ball_vel.z *= f
-		# players deflect / pick up the ball
-		for a: Actor in actors:
-			if a == kicker and clock_t - kick_time < 0.45:
-				continue
-			var dist := a.pos.distance_to(Vector3(ball_pos.x, 0, ball_pos.z))
-			if dist < 1.55 and ball_pos.y < 1.6:
-				if a.is_gk and absf(a.pos.x) > PX - 14.0:
-					if rng.randf() < 0.55:
-						carrier = a
-						last_touch = a.team
-						_show_msg("تصدي!")
-					else:
-						ball_vel = Vector3(-ball_vel.x * 0.35, 3.0, rng.randf_range(-6, 6))
-					return
-				if ball_vel.length() < 24.0:
-					carrier = a
-					last_touch = a.team
-					a.think = rng.randf_range(0.2, 0.7)
-					if a == my_actor:
-						my_touches += 1
-					dbg["pick"] += 1
-					return
-				else:
-					ball_vel = ball_vel.bounce(a.pos.direction_to(ball_pos)) * 0.45
-					last_touch = a.team
+				ball_vel = Vector3(-ball_vel.x * 0.35, 3.0, rng.randf_range(-6.0, 6.0))
+				last_touch = near.team
+			return
+		carrier = near
+		last_touch = near.team
+		var spd := maxf(float(near.get_meta("moved", 3.0)), 1.8)
+		var dir := near.facing
+		dir.y = 0
+		dir = dir.normalized()
+		var ahead := ball_pos - near.pos
+		ahead.y = 0
+		if ahead.dot(dir) > -0.25:
+			ball_vel.x = lerpf(ball_vel.x, dir.x * spd * 1.25, 0.55)
+			ball_vel.z = lerpf(ball_vel.z, dir.z * spd * 1.25, 0.55)
+			if near == my_actor:
+				my_touches += 1 if clock_t - kick_time > 0.35 else 0
+	elif carrier != null:
+		var dc := carrier.pos.distance_to(Vector3(ball_pos.x, 0, ball_pos.z))
+		if dc > 1.9:
+			carrier = null
 	ball.position = ball_pos
 	if ball_vel.length() > 0.3:
 		var axis := Vector3(ball_vel.z, 0, -ball_vel.x).normalized()
@@ -1082,7 +1118,8 @@ func _build_hud() -> void:
 	shoot.offset_right = -22
 	shoot.offset_top = -196
 	shoot.offset_bottom = -106
-	shoot.pressed.connect(_user_shoot)
+	shoot.button_down.connect(func(): charging = true; charge = 0.0)
+	shoot.button_up.connect(_user_shoot)
 	hud.add_child(shoot)
 	play_buttons.append(shoot)
 
@@ -1106,6 +1143,16 @@ func _build_hud() -> void:
 	sp.button_up.connect(func(): sprinting = false)
 	hud.add_child(sp)
 	play_buttons.append(sp)
+
+	var tackle := Kit.button("انزلاق", 15)
+	tackle.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	tackle.offset_left = -250
+	tackle.offset_right = -142
+	tackle.offset_top = -270
+	tackle.offset_bottom = -190
+	tackle.pressed.connect(_user_tackle)
+	hud.add_child(tackle)
+	play_buttons.append(tackle)
 
 	pause_layer = Control.new()
 	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1226,14 +1273,32 @@ func _toggle_mode() -> void:
 
 func _user_shoot() -> void:
 	if mode != "play" or controlled == null:
+		charging = false
 		return
+	var power := clampf(0.45 + charge * 1.35, 0.45, 1.8)
+	charging = false
 	if carrier == controlled:
-		_shoot(controlled)
+		_shoot(controlled, power)
 	elif carrier != null and carrier.team != 0:
 		if controlled.pos.distance_to(carrier.pos) < 2.2:
 			carrier = controlled
 			last_touch = 0
 			_show_msg("استخلاص")
+
+func _user_tackle() -> void:
+	if mode != "play" or controlled == null or slide_t > 0.0:
+		return
+	slide_t = 0.55
+	var c := controlled
+	c.speed = 11.0
+	if carrier != null and carrier.team != 0 and c.pos.distance_to(carrier.pos) < 3.2:
+		var away := carrier.pos - c.pos
+		away.y = 0
+		away = away.normalized()
+		ball_vel = away * 9.0 + Vector3(0, 2.2, 0)
+		last_touch = 0
+		carrier = null
+		_show_msg("تدخل")
 
 func _user_pass() -> void:
 	if mode != "play" or controlled == null:
