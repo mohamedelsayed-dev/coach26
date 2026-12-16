@@ -37,7 +37,7 @@ func _ready() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 
-	for c in Data.CLUBS:
+	for c in Data.clubs():
 		list.add_child(_club_row(c))
 
 func _club_row(c: Dictionary) -> Control:

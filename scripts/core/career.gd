@@ -13,7 +13,7 @@ func has_save() -> bool:
 func new_career(club_id: String, pname: String = "", pos: String = "FW") -> void:
 	var club: Dictionary = Data.club_by_id(club_id)
 	var ids: Array = []
-	for c in Data.CLUBS:
+	for c in Data.clubs():
 		ids.append(c["id"])
 	var squad := Data.make_squad(hash(club_id) % 100000 + 7, int(club["rating"]), club_id)
 	var me := Data.make_player(pname, pos, int(club["rating"]))
@@ -63,7 +63,7 @@ func _build_market() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242 + int(state.get("season", 1))
 	var pool: Array = []
-	for c in Data.CLUBS:
+	for c in Data.clubs():
 		if c["id"] == state["club"]:
 			continue
 		var squad := Data.make_squad(hash(c["id"]) % 100000 + 11, int(c["rating"]), c["id"])
@@ -397,7 +397,7 @@ func record_player_match(goals: int, assists: int, rating: float) -> void:
 func _update_interest(rating: float) -> void:
 	var list: Array = state.get("interest", [])
 	var mine: String = str(state.get("club", ""))
-	for c in Data.CLUBS:
+	for c in Data.clubs():
 		if c["id"] == mine:
 			continue
 		var chance := 0.0

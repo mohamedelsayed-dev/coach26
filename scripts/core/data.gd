@@ -12,6 +12,23 @@ const LAST_NAMES := [
 	"الغندور", "مرسي", "عوض", "الصياد", "خليل", "بدر", "العشري", "سمير", "رمضان", "الفيومي"
 ]
 
+## Identity mode: "real" uses the real club names and the real squads table below.
+## "original" swaps in invented club names and generated squads, with no other code change.
+const IDENTITY_MODE := "real"
+
+const ORIGINAL_CLUBS := [
+	{"id": "ahly", "name": "نادي النيل", "short": "NIL", "c1": "c8102e", "c2": "ffffff", "rating": 84, "budget": 46.0, "city": "القاهرة", "target": 1},
+	{"id": "zamalek", "name": "اتحاد الجيزة", "short": "GIZ", "c1": "f4f6f8", "c2": "c8102e", "rating": 83, "budget": 40.0, "city": "الجيزة", "target": 1},
+	{"id": "pyramids", "name": "أهرامات", "short": "AHR", "c1": "1a3fa8", "c2": "f2c14e", "rating": 80, "budget": 34.0, "city": "القاهرة", "target": 2},
+	{"id": "masry", "name": "بورسعيد", "short": "PSD", "c1": "0f7a3d", "c2": "ffffff", "rating": 76, "budget": 20.0, "city": "بورسعيد", "target": 4},
+	{"id": "ismaily", "name": "القناة", "short": "QNA", "c1": "f5c400", "c2": "111111", "rating": 74, "budget": 16.0, "city": "الإسماعيلية", "target": 5},
+	{"id": "ittihad", "name": "الساحل", "short": "SAH", "c1": "0b7d3b", "c2": "ffffff", "rating": 73, "budget": 14.0, "city": "الإسكندرية", "target": 6},
+	{"id": "ceramica", "name": "كليوباترا", "short": "KLP", "c1": "2fa8e0", "c2": "0a2b46", "rating": 72, "budget": 15.0, "city": "القاهرة", "target": 6},
+	{"id": "smouha", "name": "سموحة", "short": "SMO", "c1": "1b6fd6", "c2": "ffffff", "rating": 71, "budget": 12.0, "city": "الإسكندرية", "target": 7},
+	{"id": "enppi", "name": "المحروسة", "short": "MHR", "c1": "123a7a", "c2": "f2f2f2", "rating": 70, "budget": 10.0, "city": "القاهرة", "target": 8},
+	{"id": "gouna", "name": "البحر الأحمر", "short": "BAH", "c1": "e8542a", "c2": "111111", "rating": 69, "budget": 8.0, "city": "الغردقة", "target": 9}
+]
+
 const CLUBS := [
 	{"id": "ahly", "name": "الأهلي", "short": "AHL", "c1": "c8102e", "c2": "ffffff", "rating": 84, "budget": 46.0, "city": "القاهرة", "target": 1},
 	{"id": "zamalek", "name": "الزمالك", "short": "ZAM", "c1": "f4f6f8", "c2": "c8102e", "rating": 83, "budget": 40.0, "city": "الجيزة", "target": 1},
@@ -95,11 +112,15 @@ const MENTALITIES := {
 	"defend": {"name": "دفاعي", "shift": -0.16, "press": 0.8, "width": 0.9}
 }
 
+func clubs() -> Array:
+	return ORIGINAL_CLUBS if IDENTITY_MODE == "original" else CLUBS
+
 func club_by_id(id: String) -> Dictionary:
-	for c in CLUBS:
+	var list := clubs()
+	for c in list:
 		if c["id"] == id:
 			return c
-	return CLUBS[0]
+	return list[0]
 
 func club_name(id: String) -> String:
 	return club_by_id(id)["name"]
@@ -112,7 +133,7 @@ func make_squad(seed_value: int, rating: int, club_id: String = "") -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var squad: Array = []
-	var real: Array = REAL_SQUADS.get(club_id, [])
+	var real: Array = REAL_SQUADS.get(club_id, []) if IDENTITY_MODE == "real" else []
 	var plan := [["GK", 2], ["DF", 6], ["MF", 6], ["FW", 4]]
 	var used_names := {}
 	for group in plan:
