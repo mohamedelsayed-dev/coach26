@@ -156,6 +156,7 @@ func _build_world() -> void:
 	add_child(fill)
 
 	_stadium()
+	_pitch_overlay()
 	_floodlights()
 
 
@@ -189,7 +190,7 @@ func _stadium() -> void:
 					if str(c.name).contains("pitch"):
 						mm.roughness = 0.62
 						mm.metallic_specular = 0.15
-						mm.albedo_color = mm.albedo_color.darkened(0.45)
+						mm.albedo_color = mm.albedo_color.darkened(0.45).lerp(Color("123d1c"), 0.55)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
 						mm.roughness = 0.95
@@ -197,6 +198,67 @@ func _stadium() -> void:
 					c.set_surface_override_material(i, mm)
 		for ch in c.get_children():
 			stack.append(ch)
+
+func _pitch_overlay() -> void:
+	var pl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(PX * 2.0, PZ * 2.0)
+	pm.subdivide_width = 4
+	pm.subdivide_depth = 4
+	pl.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _deep_pitch_texture()
+	mat.roughness = 0.55
+	mat.metallic_specular = 0.4
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	pl.material_override = mat
+	pl.position = Vector3(0, 0.03, 0)
+	add_child(pl)
+
+func _deep_pitch_texture() -> ImageTexture:
+	var w := 512
+	var h := 332
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var a := Color("1f6b2e")
+	var b := Color("17561f")
+	img.fill(a)
+	var bands := 8
+	for i in range(bands):
+		if i % 2 == 0:
+			continue
+		img.fill_rect(Rect2i(int(i * w / float(bands)), 0, int(w / float(bands)) + 1, h), b)
+	var pr := RandomNumberGenerator.new()
+	pr.seed = 21
+	for i in range(9000):
+		var px := pr.randi_range(0, w - 1)
+		var py := pr.randi_range(0, h - 1)
+		img.set_pixel(px, py, img.get_pixel(px, py).lightened(pr.randf_range(-0.05, 0.06)))
+	var line := Color("f2f6ef")
+	var t := 3
+	img.fill_rect(Rect2i(2, 2, w - 4, t), line)
+	img.fill_rect(Rect2i(2, h - 5, w - 4, t), line)
+	img.fill_rect(Rect2i(2, 2, t, h - 4), line)
+	img.fill_rect(Rect2i(w - 5, 2, t, h - 4), line)
+	img.fill_rect(Rect2i(int(w / 2) - 1, 2, 2, h - 4), line)
+	var cx := w / 2
+	var cy := h / 2
+	var r := int(h * 0.135)
+	for ang in range(0, 360):
+		var x := cx + int(cos(deg_to_rad(ang)) * r)
+		var y := cy + int(sin(deg_to_rad(ang)) * r)
+		if x > 1 and x < w - 2 and y > 1 and y < h - 2:
+			img.set_pixel(x, y, line)
+			img.set_pixel(x + 1, y, line)
+	var bw := int(w * 0.16)
+	var bd := int(h * 0.55)
+	img.fill_rect(Rect2i(2, cy - bd / 2, bw, 2), line)
+	img.fill_rect(Rect2i(2, cy + bd / 2, bw, 2), line)
+	img.fill_rect(Rect2i(bw, cy - bd / 2, 2, bd), line)
+	img.fill_rect(Rect2i(w - bw - 2, cy - bd / 2, bw, 2), line)
+	img.fill_rect(Rect2i(w - bw - 2, cy + bd / 2, bw, 2), line)
+	img.fill_rect(Rect2i(w - bw - 2, cy - bd / 2, 2, bd), line)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
