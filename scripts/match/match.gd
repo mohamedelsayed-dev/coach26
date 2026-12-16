@@ -158,11 +158,11 @@ func _pitch_texture() -> ImageTexture:
 	var w := 1024
 	var h := 664
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color("5fbf5a"))
-	for i in range(12):
+	img.fill(Color("63c65c"))
+	for i in range(16):
 		if i % 2 == 0:
 			continue
-		img.fill_rect(Rect2i(int(i * w / 12.0), 0, int(w / 12.0) + 1, h), Color("53b04f"))
+		img.fill_rect(Rect2i(int(i * w / 16.0), 0, int(w / 16.0) + 1, h), Color("46a844"))
 	var pr := RandomNumberGenerator.new()
 	pr.seed = 9
 	for i in range(26000):
@@ -171,7 +171,7 @@ func _pitch_texture() -> ImageTexture:
 		var c := img.get_pixel(px, py)
 		img.set_pixel(px, py, c.lightened(pr.randf_range(-0.06, 0.09)))
 	var line := Color("fdfefb")
-	var t := 3
+	var t := 4
 	var m := 26
 	img.fill_rect(Rect2i(m, m, w - 2 * m, t), line)
 	img.fill_rect(Rect2i(m, h - m - t, w - 2 * m, t), line)
@@ -295,15 +295,25 @@ func _stands() -> void:
 		add_child(lamp)
 
 func _crowd_texture() -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color("1b2450"))
-	var palette := [Color("cfe4ff"), Color("7ab6ff"), Color("ff8a5c"), Color("ffd166"), Color("b78cff"), Color("ff6fb5"), Color("f4f7ff")]
-	for y in range(64):
-		for x in range(64):
-			if (x + y) % 2 == 0:
-				continue
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color("141a2e"))
+	var palette := [Color("2a3350"), Color("3a4468"), Color("5b4a6e"), Color("6b3f52"), Color("233a55"), Color("4a3a3f")]
+	for y in range(128):
+		for x in range(128):
 			var c: Color = palette[rng.randi_range(0, palette.size() - 1)]
-			img.set_pixel(x, y, c.darkened(rng.randf_range(0.1, 0.45)))
+			var warm := float(y) / 128.0
+			c = c.lerp(Color("8a4a3a"), warm * 0.35)
+			c = c.lerp(Color("1c2a44"), (1.0 - warm) * 0.3)
+			img.set_pixel(x, y, c.darkened(rng.randf_range(0.0, 0.35)))
+	# sparse flags
+	for i in range(90):
+		var fx := rng.randi_range(0, 126)
+		var fy := rng.randi_range(0, 126)
+		var fc := [Color("e8e2d8"), Color("d8b45a"), Color("cf4b3a"), Color("3f7fd0")][rng.randi_range(0, 3)]
+		for dx in range(rng.randi_range(2, 4)):
+			for dy in range(2):
+				if fx + dx < 128 and fy + dy < 128:
+					img.set_pixel(fx + dx, fy + dy, fc)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -792,12 +802,12 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 5.5 if not portrait else 6.5
-	var height := 4.6 if not portrait else 5.4
-	var side := Vector3(-heading.z, 0, heading.x) * 1.1
+	var back := 3.4 if not portrait else 4.0
+	var height := 1.95 if not portrait else 2.2
+	var side := Vector3(-heading.z, 0, heading.x) * 0.55
 	var desired := anchor - heading * back + Vector3(0, height, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
-	var look := anchor + heading * 8.0 + Vector3(0, 1.2, 0) + side * 0.4
+	var look := anchor + heading * 7.0 + Vector3(0, 1.62, 0) + side * 0.35
 	if focus == null:
 		look = ball_pos + heading * 5.0 + Vector3(0, 1.0, 0)
 	if state == "goal" and goal_cut > 0.0:
