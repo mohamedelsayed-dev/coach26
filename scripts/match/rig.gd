@@ -51,89 +51,92 @@ func _scan(n: Node, kit: Color, kit2: Color, is_gk: bool) -> void:
 func _axes() -> void:
 	if skel == null:
 		return
-	var inv := skel.global_transform.basis.inverse()
-	_down = (inv * Vector3(0, -1, 0)).normalized()
-	var fwd := (inv * Vector3(0, 0, 1)).normalized()
-	_side = _down.cross(fwd)
-	if _side.length() < 0.01:
-		_side = (inv * Vector3(1, 0, 0)).normalized()
-	_side = _side.normalized()
+	_inv = skel.global_transform.basis.inverse()
 
-## Point a bone along a direction given in the skeleton's own space. Works
-## whatever the rest orientation of the rig is.
-func _aim(name: String, dir: Vector3) -> void:
-	if not b.has(name):
+var _inv := Basis.IDENTITY
+
+## Rotate a bone by a rotation expressed in world axes. Stable whatever the
+## rest orientation of the rig is.
+func _world_rot(name: String, q_world: Quaternion) -> void:
+	if not b.has(name) or skel == null:
 		return
 	var i: int = b[name]
-	var rest := skel.get_bone_global_rest(i)
-	var kids := skel.get_bone_children(i)
-	if kids.is_empty():
-		return
-	var d_world := (skel.get_bone_global_rest(kids[0]).origin - rest.origin).normalized()
-	var rb := rest.basis
-	var d_local := (rb.inverse() * d_world).normalized()
-	var t_local := (rb.inverse() * dir).normalized()
-	skel.set_bone_pose_rotation(i, Quaternion(d_local, t_local))
+	var rb := skel.get_bone_global_rest(i).basis
+	var q_local := Quaternion.IDENTITY
+	var ax := q_world.get_axis()
+	var ang := q_world.get_angle()
+	if ax.length() > 0.001:
+		var axs := (_inv * ax).normalized()
+		var qs := Quaternion(axs, ang)
+		q_local = (rb.inverse() * Basis(qs) * rb).get_rotation_quaternion()
+	skel.set_bone_pose_rotation(i, q_local)
 
-func _swing(name: String, angle: float) -> void:
-	_aim(name, _down.rotated(_side, angle))
+func _arm(side: String, swing: float) -> void:
+	var sgn := -1.0 if side == "L" else 1.0
+	var q := Quaternion(Vector3(1, 0, 0), swing) * Quaternion(Vector3(0, 0, 1), sgn * 1.35)
+	_world_rot("UpperArm." + side, q)
+
+func _leg(side: String, swing: float) -> void:
+	_world_rot("UpperLeg." + side, Quaternion(Vector3(1, 0, 0), swing))
+
+func _knee(side: String, bend: float) -> void:
+	_world_rot("LowerLeg." + side, Quaternion(Vector3(1, 0, 0), bend))
+
+func _elbow(side: String, bend: float) -> void:
+	_world_rot("LowerArm." + side, Quaternion(Vector3(1, 0, 0), bend))
 
 ## phase: gait phase, speed: m/s, kick: 0..1 shot progress (-1 = none)
 func pose(phase: float, speed: float, kick: float, lean: float = 0.0) -> void:
 	if skel == null:
 		return
-	if _down == Vector3.ZERO:
+	if _inv == Basis.IDENTITY:
 		_axes()
-	rotation.x = -lean * 0.45
+	rotation.x = -lean * 0.4
 	if kick >= 0.0:
 		_kick(kick)
 		return
 	var run := clampf(speed / 6.5, 0.0, 1.0)
 	var s := sin(phase)
 	if run < 0.06:
-		_swing("UpperLeg.L", 0.04)
-		_swing("UpperLeg.R", 0.04)
-		_swing("LowerLeg.L", -0.06)
-		_swing("LowerLeg.R", -0.06)
-		_swing("UpperArm.L", 0.06)
-		_swing("UpperArm.R", 0.06)
-		_swing("LowerArm.L", 0.18)
-		_swing("LowerArm.R", 0.18)
+		_leg("L", 0.03)
+		_leg("R", 0.03)
+		_knee("L", -0.06)
+		_knee("R", -0.06)
+		_arm("L", 0.05)
+		_arm("R", 0.05)
+		_elbow("L", 0.22)
+		_elbow("R", 0.22)
 		return
-	_swing("UpperLeg.L", s * 0.85 * run)
-	_swing("UpperLeg.R", -s * 0.85 * run)
-	_swing("LowerLeg.L", maxf(0.0, -s) * 1.1 * run)
-	_swing("LowerLeg.R", maxf(0.0, s) * 1.1 * run)
-	_swing("UpperArm.L", -s * 0.7 * run)
-	_swing("UpperArm.R", s * 0.7 * run)
-	_swing("LowerArm.L", 0.3 + maxf(0.0, -s) * 0.5)
-	_swing("LowerArm.R", 0.3 + maxf(0.0, s) * 0.5)
+	_leg("L", s * 0.7 * run)
+	_leg("R", -s * 0.7 * run)
+	_knee("L", -maxf(0.0, -s) * 0.9 * run)
+	_knee("R", -maxf(0.0, s) * 0.9 * run)
+	_arm("L", -s * 0.55 * run)
+	_arm("R", s * 0.55 * run)
+	_elbow("L", 0.35 + maxf(0.0, -s) * 0.4)
+	_elbow("R", 0.35 + maxf(0.0, s) * 0.4)
 
-## Three measured poses from the reference: backswing, strike, follow-through.
+## Backswing, strike, follow-through, from the measured reference angles.
 func _kick(t: float) -> void:
 	var thigh := 0.0
 	var knee := 0.0
-	var torso := 0.0
 	if t < 0.45:
 		var k := t / 0.45
-		thigh = lerpf(0.0, -1.5, k)
-		knee = lerpf(0.0, 1.5, k)
-		torso = lerpf(0.0, -0.45, k)
+		thigh = lerpf(0.0, 0.85, k)
+		knee = lerpf(0.0, -1.5, k)
 	elif t < 0.62:
 		var k := (t - 0.45) / 0.17
-		thigh = lerpf(-1.5, 1.4, k)
-		knee = lerpf(1.5, 0.15, k)
-		torso = lerpf(-0.45, -0.15, k)
+		thigh = lerpf(0.85, -0.8, k)
+		knee = lerpf(-1.5, -0.2, k)
 	else:
 		var k := clampf((t - 0.62) / 0.38, 0.0, 1.0)
-		thigh = lerpf(1.4, 0.8, k)
-		knee = lerpf(0.15, 1.9, k)
-		torso = lerpf(-0.15, 0.05, k)
-	_swing("UpperLeg.L", 0.3)
-	_swing("LowerLeg.L", 0.25)
-	_swing("UpperLeg.R", thigh)
-	_swing("LowerLeg.R", -knee)
-	_swing("UpperArm.L", -0.8)
-	_swing("UpperArm.R", 0.6)
-	_swing("LowerArm.L", 0.9)
-	_swing("LowerArm.R", 0.4)
+		thigh = lerpf(-0.8, -0.45, k)
+		knee = lerpf(-0.2, -1.7, k)
+	_leg("L", -0.25)
+	_knee("L", -0.2)
+	_leg("R", thigh)
+	_knee("R", knee)
+	_arm("L", -0.7)
+	_arm("R", 0.5)
+	_elbow("L", 0.9)
+	_elbow("R", 0.4)
