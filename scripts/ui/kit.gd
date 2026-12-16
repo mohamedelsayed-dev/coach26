@@ -13,6 +13,7 @@ const ACCENT := Color("21c36b")
 const ACCENT_DARK := Color("0f7a43")
 const GOLD := Color("f2c14e")
 const DANGER := Color("e8542a")
+const UI_SCALE := 1.75
 
 static func font() -> Font:
 	return load("res://assets/fonts/Cairo.ttf")
@@ -42,7 +43,7 @@ static func box(color: Color, radius: int = 14, border: Color = Color(0, 0, 0, 0
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font()
-	t.default_font_size = 17
+	t.default_font_size = 30
 	t.set_stylebox("panel", "PanelContainer", box(PANEL))
 	t.set_stylebox("panel", "Panel", box(PANEL))
 	t.set_color("font_color", "Label", TEXT)
@@ -60,7 +61,7 @@ static func make_theme() -> Theme:
 static func label(text: String, size: int = 17, color: Color = TEXT, bold: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", int(size * UI_SCALE))
 	l.add_theme_color_override("font_color", color)
 	if bold:
 		l.add_theme_font_override("font", bold_font())
@@ -71,7 +72,7 @@ static func button(text: String, size: int = 18, accent: bool = false) -> Button
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 50)
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", int(size * UI_SCALE))
 	b.add_theme_font_override("font", bold_font())
 	if accent:
 		b.add_theme_stylebox_override("normal", box(ACCENT_DARK, 12, ACCENT, 1))

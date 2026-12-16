@@ -5,11 +5,11 @@ var current: Node = null
 
 func _ready() -> void:
 	TranslationServer.set_locale("ar")
-	var bg := ColorRect.new()
-	bg.color = Kit.BG
 	var layer := CanvasLayer.new()
 	layer.layer = -1
 	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Kit.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(bg)
 	_show_menu()
@@ -51,22 +51,41 @@ func _show_hub() -> void:
 	h.theme = Kit.make_theme()
 	add_child(h)
 	current = h
-	h.play_match.connect(_start_match)
+	h.play_match.connect(_show_prematch)
 	h.back_to_menu.connect(_show_menu)
 
-func _start_match() -> void:
+func _show_prematch() -> void:
+	_clear()
+	var p: Control = load("res://scripts/screens/prematch.gd").new()
+	p.theme = Kit.make_theme()
+	add_child(p)
+	current = p
+	p.back.connect(_show_hub)
+	p.kickoff.connect(_start_match)
+
+func _start_match(mode: String) -> void:
 	var fx := Career.next_fixture()
 	if fx.is_empty():
+		_show_hub()
 		return
 	_clear()
 	var m: Node3D = load("res://scripts/match/match.gd").new()
 	m.home_id = fx[0]
 	m.away_id = fx[1]
+	m.mode = mode
 	add_child(m)
 	current = m
 	m.match_done.connect(_on_match_done)
 
 func _on_match_done(hs: int, as_: int) -> void:
 	Career.finish_round(hs, as_)
-	await get_tree().create_timer(0.2).timeout
-	_show_hub()
+	await get_tree().create_timer(0.3).timeout
+	_show_postmatch()
+
+func _show_postmatch() -> void:
+	_clear()
+	var s: Control = load("res://scripts/screens/postmatch.gd").new()
+	s.theme = Kit.make_theme()
+	add_child(s)
+	current = s
+	s.cont.connect(_show_hub)
