@@ -110,10 +110,10 @@ func _build_world() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_color = Color("1d4a5c")
 	e.ambient_light_sky_contribution = 0.35
-	e.ambient_light_energy = 0.35
+	e.ambient_light_energy = 0.85
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.8
+	e.tonemap_exposure = 1.0
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
@@ -155,7 +155,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-34, -28, 0)
-	sun.light_energy = 0.6
+	sun.light_energy = 0.85
 	sun.light_color = Color("d7e9ff")
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sun.shadow_enabled = true
@@ -165,13 +165,13 @@ func _build_world() -> void:
 
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-22, 150, 0)
-	rim.light_energy = 0.9
+	rim.light_energy = 1.15
 	rim.light_color = Color("ff9c4a")
 	add_child(rim)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-60, 60, 0)
-	fill.light_energy = 0.12
+	fill.light_energy = 0.22
 	fill.light_color = Color("6fd0ff")
 	add_child(fill)
 
@@ -293,7 +293,7 @@ func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
 		var sp := SpotLight3D.new()
 		sp.light_color = Color("e6f2ff")
-		sp.light_energy = 3.0
+		sp.light_energy = 5.5
 		sp.spot_range = 85.0
 		sp.spot_angle = 48.0
 		sp.spot_attenuation = 0.55
