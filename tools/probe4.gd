@@ -11,7 +11,7 @@ func _ready() -> void:
 	for i in range(5):
 		await get_tree().process_frame
 	print("PROBE host=", host.size, " hub=", h.size)
-	var root = h.get_child(1).get_child(0)
+	var root = h.get_child(1).get_child(0).get_child(0)
 	print("PROBE root=", root.size, " min=", root.get_combined_minimum_size())
 	for c in root.get_children():
 		print("PROBE item ", c.get_class(), " size=", c.size, " min=", c.get_combined_minimum_size())
