@@ -56,6 +56,10 @@ func build(kit: Color, kit2: Color, gk_kit: Color, look: Dictionary) -> void:
 func animate(delta: float, moving_speed: float) -> void:
 	if human == null:
 		return
+	if kick_t >= 0.0:
+		kick_t += delta
+		if kick_t > 0.85:
+			kick_t = -1.0
 	if moving_speed > 0.4:
 		_phase += delta * (2.2 + moving_speed * 0.95)
 	else:

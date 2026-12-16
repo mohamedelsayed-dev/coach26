@@ -835,6 +835,7 @@ func _pass(a: Actor, m: Actor) -> void:
 	a.facing = dir
 	kicker = a
 	kick_time = clock_t
+	a.kick_t = 0.0
 	dbg["pass"] += 1
 
 func _shoot(a: Actor, power: float = 1.0) -> void:
@@ -856,6 +857,7 @@ func _shoot(a: Actor, power: float = 1.0) -> void:
 	shots[a.team] += 1
 	kicker = a
 	kick_time = clock_t
+	a.kick_t = 0.0
 	dbg["shot"] += 1
 	a.facing = dir
 

@@ -11,6 +11,7 @@ const CLIPS := {
 	"jump": "Jump_Loop_Rig",
 	"roll": "Roll_Rig",
 	"punch": "Punch_Cross_Rig",
+	"kick": "Kick",
 }
 
 var anim: AnimationPlayer
@@ -58,9 +59,13 @@ func _resolve() -> void:
 	for key in CLIPS:
 		var want: String = CLIPS[key]
 		for n in anim.get_animation_list():
-			if str(n) == want or str(n) == "MH_" + want:
+			if str(n) == want or str(n) == "MH_" + want or str(n).ends_with(want):
 				_names[key] = n
 				break
+	if _names.has("kick"):
+		var ka: Animation = anim.get_animation(_names["kick"])
+		if ka != null:
+			ka.loop_mode = Animation.LOOP_NONE
 
 func play(key: String, speed_scale: float = 1.0) -> void:
 	if anim == null or not _names.has(key):
@@ -73,7 +78,10 @@ func play(key: String, speed_scale: float = 1.0) -> void:
 ## Kept for the actor: pick the clip from movement speed.
 func pose(_phase: float, speed: float, kick: float, _lean: float = 0.0) -> void:
 	if kick >= 0.0:
-		play("punch", 1.6)
+		if _current != "kick":
+			play("kick", 1.0)
+			if anim != null and _names.has("kick"):
+				anim.seek(0.0, true)
 		return
 	if speed > 5.6:
 		play("sprint", clampf(speed / 7.5, 0.8, 1.35))
