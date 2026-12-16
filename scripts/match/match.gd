@@ -958,8 +958,9 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 3.0 if not portrait else 5.0
-	var height := 1.7 if not portrait else 2.6
+	var back := 2.6 if not portrait else 4.2
+	var height := (1.45 + orbit_pitch * 2.2) if not portrait else (2.2 + orbit_pitch * 2.2)
+	heading = heading.rotated(Vector3.UP, orbit_yaw)
 	var side := Vector3(-heading.z, 0, heading.x) * 0.95
 	var desired := anchor - heading * back + Vector3(0, height, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
@@ -982,8 +983,28 @@ func _update_camera(delta: float) -> void:
 
 var paused := false
 var joy_pad: Control
+var orbit_yaw := 0.0
+var orbit_pitch := 0.0
+var _orbit_index := -1
+var _orbit_last := Vector2.ZERO
 var btn_play: Button
 var play_buttons: Array = []
+
+func _crosshair(parent: Control) -> void:
+	var box := Control.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.custom_minimum_size = Vector2(26, 26)
+	box.size = Vector2(26, 26)
+	box.position = Vector2(-13, -13)
+	for spec in [[Vector2(26, 2), Vector2(0, 12)], [Vector2(2, 26), Vector2(12, 0)]]:
+		var bar := ColorRect.new()
+		bar.color = Color(1, 1, 1, 0.55)
+		bar.size = spec[0]
+		bar.position = spec[1]
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(bar)
+	parent.add_child(box)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -994,6 +1015,7 @@ func _build_hud() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.theme = Kit.make_theme()
 	layer.add_child(hud)
+	_crosshair(hud)
 
 	var top := Kit.panel(Color(0.04, 0.05, 0.09, 0.82), 10, Color("6fe3ff"))
 	top.anchor_left = 0.031
@@ -1329,6 +1351,14 @@ func _input(event: InputEvent) -> void:
 func _handle_touch(pos: Vector2, pressed: bool, index: int) -> void:
 	if joy_pad == null:
 		return
+	var vpw: float = get_viewport().get_visible_rect().size.x
+	if pressed and pos.x > vpw * 0.45:
+		_orbit_index = index
+		_orbit_last = pos
+		return
+	if not pressed and index == _orbit_index:
+		_orbit_index = -1
+		return
 	var rect := Rect2(joy_pad.global_position, joy_pad.size)
 	if pressed and rect.has_point(pos):
 		_joy_index = index
@@ -1339,6 +1369,12 @@ func _handle_touch(pos: Vector2, pressed: bool, index: int) -> void:
 		joy_pad.queue_redraw()
 
 func _handle_drag(pos: Vector2, index: int) -> void:
+	if index == _orbit_index:
+		var d := pos - _orbit_last
+		_orbit_last = pos
+		orbit_yaw -= d.x * 0.006
+		orbit_pitch = clampf(orbit_pitch - d.y * 0.0025, -0.35, 1.1)
+		return
 	if index != _joy_index:
 		return
 	var c := joy_pad.global_position + joy_pad.size * 0.5
