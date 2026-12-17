@@ -345,10 +345,28 @@ void ARLPitch::BeginPlay()
 	const int32 StripeCount = 12;
 	const float StripeWidth = (HalfLength * 2.f) / StripeCount;
 	const FLinearColor GrassMid(0.013f, 0.099f, 0.043f);
+
+	// textured grass when the material exists, flat colour otherwise
+	UMaterialInterface* GrassBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Grass.M_Grass"));
+	UMaterialInstanceDynamic* GrassA = nullptr;
+	UMaterialInstanceDynamic* GrassB = nullptr;
+	if (GrassBase)
+	{
+		GrassA = UMaterialInstanceDynamic::Create(GrassBase, this);
+		GrassB = UMaterialInstanceDynamic::Create(GrassBase, this);
+		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.30f, 0.44f, 0.26f));
+		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.21f, 0.33f, 0.19f));
+		ColourMats.Add(GrassA);
+		ColourMats.Add(GrassB);
+	}
 	for (int32 i = 0; i < StripeCount; ++i)
 	{
 		const float X = -HalfLength + StripeWidth * (i + 0.5f);
-		AddBox(FVector(X, 0.f, 0.5f), FVector(StripeWidth, HalfWidth * 2.f, 1.f), (i % 2 == 0) ? GrassLight : GrassMid, false, true);
+		UStaticMeshComponent* Stripe = AddBox(FVector(X, 0.f, 0.5f), FVector(StripeWidth, HalfWidth * 2.f, 1.f), (i % 2 == 0) ? GrassLight : GrassMid, false, true);
+		if (Stripe && GrassBase)
+		{
+			Stripe->SetMaterial(0, (i % 2 == 0) ? GrassA : GrassB);
+		}
 	}
 
 	// apron just outside the touchlines, darker so the pitch reads as a pitch
