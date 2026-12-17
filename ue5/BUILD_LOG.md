@@ -20,3 +20,12 @@ Anything shipped that uses the DINOv3 encoder must display **"Built with DINOv3"
 
 ## Cost, from Vast's own billing
 Instance 66458194 bills $0.341/hr, itemised as a single "Instance" line. Volume $0.00, Storage page: no volumes. Container disk (250 GB, 179 GB used) is inside the instance rate, not a separate $/GB line. Auto top-up reads "Enabled but not configured", so it cannot charge the card. Destroying the instance ends all charges.
+
+## TRELLIS.2 without the DINOv3 gate (2026-12-17)
+- Comfy-Org/TRELLIS.2 republishes the DINOv3 encoder as clip_vision/dino_v3_vit_l.safetensors, ungated (Hub API gated:false).
+- Rebuilt locally as a plain transformers model at /opt/ai/dinov3-vitl16: 303.1M params, forward pass OK. TRELLIS.2 configs point there.
+- Needed for transformers 5.20: encoder layers live at model.model.layer; TRELLIS.2 assumed model.layer.
+- TRELLIS.2 eagerly loads briaai/RMBG-2.0 (CC BY-NC) at pipeline construction. Removed from pipeline.json and both pipeline files patched to skip it; input PNGs are matted locally in PIL instead. The NC model never loads.
+- Runs in ~6 min on the 3090, peak 8.7 GB VRAM, bf16 cached weights (no int8 needed).
+- Known problem: exported GLB geometry is degenerate (152k verts, extents 1.0 x 0.625 x 1.0, volume 0.015, area 15 -> flat crumpled shell, renders as a box in UE). Export path (o_voxel to_glb with remesh) is the suspect; a remesh=False run is in flight.
+- GLB must be exported with extension_webp=False: UE refuses EXT_texture_webp and imports nothing.

@@ -8,6 +8,8 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -214,16 +216,16 @@ void ARLPitch::AddLighting()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 3000.f), FRotator(-40.f, 35.f, 0.f), Params);
+	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 3000.f), FRotator(-31.f, 35.f, 0.f), Params);
 	if (Sun)
 	{
 		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			LightComp->SetMobility(EComponentMobility::Movable);
-			LightComp->SetIntensity(2.15f);
+			LightComp->SetIntensity(2.6f);
 			LightComp->SetCastShadows(true);
 			LightComp->LightSourceAngle = 1.2f;
-			LightComp->SetLightColor(FLinearColor(1.f, 0.95f, 0.86f));
+			LightComp->SetLightColor(FLinearColor(1.f, 0.93f, 0.79f));
 			LightComp->SetForwardShadingPriority(1);
 		}
 	}
@@ -268,6 +270,19 @@ void ARLPitch::AddLighting()
 	}
 
 	World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+
+	// thin atmospheric haze so the far stand sits back instead of reading as a flat wall
+	AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator, Params);
+	if (Fog)
+	{
+		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		{
+			FogComp->SetFogDensity(0.0055f);
+			FogComp->SetFogHeightFalloff(0.12f);
+			FogComp->SetFogInscatteringColor(FLinearColor(0.42f, 0.52f, 0.72f));
+			FogComp->SetStartDistance(4200.f);
+		}
+	}
 
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>(FVector(0.f, 0.f, 600.f), FRotator::ZeroRotator, Params);
 	if (Sky)
