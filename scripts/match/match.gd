@@ -217,7 +217,7 @@ func _stadium() -> void:
 					if str(c.name).contains("pitch"):
 						mm.roughness = 0.62
 						mm.metallic_specular = 0.15
-						mm.albedo_color = mm.albedo_color.darkened(0.45).lerp(Color("123d1c"), 0.55)
+						mm.albedo_color = mm.albedo_color.darkened(0.62).lerp(Color("0d3417"), 0.72)
 						mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					else:
 						mm.roughness = 0.95
@@ -235,7 +235,7 @@ func _pitch_overlay() -> void:
 	pl.mesh = pm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load("res://assets/textures/pitch_albedo.png")
-	mat.albedo_color = Color(0.44, 0.66, 0.40)
+	mat.albedo_color = Color(0.30, 0.50, 0.28)
 	mat.normal_enabled = true
 	mat.normal_texture = load("res://assets/textures/pitch_normal.png")
 	mat.normal_scale = 1.2
@@ -309,21 +309,23 @@ func _crowd() -> void:
 		Color("1f3348"), Color("33262e"), Color("28303a"), Color("3d3446")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260626
-	var rows := 12
+	var rows := 10
 	for r in range(rows):
-		var y := 1.15 + r * 0.78
+		var y := 1.35 + r * 1.45
 		var x := -30.0
 		while x <= 30.0:
 			for side in [-1.0, 1.0]:
-				var z: float = side * (PZ + 5.0 + r * 1.15)
+				var z: float = side * (PZ + 1.4 + r * 0.82)
 				mats.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)),
 					Vector3(x + rng.randf_range(-0.18, 0.18), y + rng.randf_range(-0.08, 0.12), z)))
 				cols.append(palette[rng.randi_range(0, palette.size() - 1)])
 			x += 0.92
+		if r > 6:
+			continue
 		var zz := -19.0
 		while zz <= 19.0:
 			for side2 in [-1.0, 1.0]:
-				var xx: float = side2 * (PX + 5.0 + r * 1.15)
+				var xx: float = side2 * (PX + 1.4 + r * 0.82)
 				mats.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)),
 					Vector3(xx, y + rng.randf_range(-0.08, 0.12), zz + rng.randf_range(-0.18, 0.18))))
 				cols.append(palette[rng.randi_range(0, palette.size() - 1)])
