@@ -122,6 +122,9 @@ void ARLCharacter::BeginPlay()
 	{
 		if (Part) { Part->SetVisibility(false); }
 	}
+	// the rigged body keeps its own material, so the kit colour is carried by a torso and shorts shell
+	if (TorsoMesh) { TorsoMesh->SetVisibility(true); }
+	if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
 }
 
 void ARLCharacter::ApplyTeamColour()
@@ -171,11 +174,16 @@ void ARLCharacter::ApplyTeamColour()
 	{
 		UMaterialInstanceDynamic* KitMid = UMaterialInstanceDynamic::Create(Base, this);
 		KitMid->SetVectorParameterValue(TEXT("Color"), Kit);
-		const int32 NumSlots = SkeletalBody->GetNumMaterials();
-		for (int32 Slot = 0; Slot < FMath::Max(1, NumSlots); ++Slot)
+		UMaterialInstanceDynamic* SkinMid = UMaterialInstanceDynamic::Create(Base, this);
+		SkinMid->SetVectorParameterValue(TEXT("Color"), Skin);
+		const int32 NumSlots = FMath::Max(1, SkeletalBody->GetNumMaterials());
+		TArray<UMaterialInterface*> Overrides;
+		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
 		{
-			SkeletalBody->SetMaterial(Slot, KitMid);
+			Overrides.Add(Slot == 0 ? (UMaterialInterface*)KitMid : (UMaterialInterface*)SkinMid);
 		}
+		SkeletalBody->OverrideMaterials = Overrides;
+		SkeletalBody->MarkRenderStateDirty();
 	}
 	Paint(NeckMesh, Skin);
 	Paint(HeadMesh, Skin);
