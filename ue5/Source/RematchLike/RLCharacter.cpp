@@ -108,7 +108,7 @@ void ARLCharacter::BeginPlay()
 	Super::BeginPlay();
 	if (!SkeletalBody) { return; }
 	// prefer a real MetaHuman body from the engine's MetaHuman plugin content, fall back to the mannequin
-	USkeletalMesh* MhBody = nullptr; // MetaHuman body needs a retargeted animation set before it can replace the mannequin
+	USkeletalMesh* MhBody = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"));
 	USkeletalMesh* SkelMesh = MhBody ? MhBody : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 	if (!SkelMesh) { return; }
 	SkeletalBody->SetSkeletalMesh(SkelMesh);
@@ -128,13 +128,22 @@ void ARLCharacter::BeginPlay()
 		}
 		if (ShortsMesh)
 		{
-			ShortsMesh->SetRelativeLocation(FVector(0.f, 0.f, 88.f));
-			ShortsMesh->SetRelativeScale3D(FVector(0.60f, 0.44f, 0.34f));
+			ShortsMesh->SetRelativeLocation(FVector(0.f, 0.f, 95.f));
+			ShortsMesh->SetRelativeScale3D(FVector(0.66f, 0.50f, 0.40f));
 		}
 	}
-	AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
-	AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
-	AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
+	if (bMhBody)
+	{
+		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/ThirdPersonIdle.ThirdPersonIdle"));
+		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/ThirdPersonWalk.ThirdPersonWalk"));
+		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/ThirdPersonRun.ThirdPersonRun"));
+	}
+	else
+	{
+		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
+		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
+		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
+	}
 	SkeletalBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	if (AnimIdle) { SkeletalBody->PlayAnimation(AnimIdle, true); CurrentAnim = AnimIdle; }
 	SkeletalBody->SetVisibility(true);
@@ -145,11 +154,22 @@ void ARLCharacter::BeginPlay()
 		if (Part) { Part->SetVisibility(false); }
 	}
 	// the rigged body keeps its own material, so the kit colour is carried by a torso and shorts shell
-	if (TorsoMesh) { TorsoMesh->SetVisibility(true); }
-	if (ChestMesh) { ChestMesh->SetVisibility(true); }
-	if (ArmLMesh) { ArmLMesh->SetVisibility(true); }
-	if (ArmRMesh) { ArmRMesh->SetVisibility(true); }
-	if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
+	if (bMhBody)
+	{
+		if (TorsoMesh) { TorsoMesh->SetVisibility(false); }
+		if (ChestMesh) { ChestMesh->SetVisibility(false); }
+		if (ArmLMesh) { ArmLMesh->SetVisibility(false); }
+		if (ArmRMesh) { ArmRMesh->SetVisibility(false); }
+		if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
+	}
+	else
+	{
+		if (TorsoMesh) { TorsoMesh->SetVisibility(true); }
+		if (ChestMesh) { ChestMesh->SetVisibility(true); }
+		if (ArmLMesh) { ArmLMesh->SetVisibility(true); }
+		if (ArmRMesh) { ArmRMesh->SetVisibility(true); }
+		if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
+	}
 }
 
 void ARLCharacter::AnimateMhBody(float DeltaSeconds, float Speed)
@@ -213,6 +233,7 @@ void ARLCharacter::ApplyTeamColour()
 			Overrides.Add(Slot == 0 ? (UMaterialInterface*)KitMid : (UMaterialInterface*)SkinMid);
 		}
 		SkeletalBody->OverrideMaterials = Overrides;
+		SkeletalBody->SetMaterial(0, KitMid);
 		SkeletalBody->MarkRenderStateDirty();
 	}
 	Paint(NeckMesh, Skin);
