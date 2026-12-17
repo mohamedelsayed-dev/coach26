@@ -185,7 +185,7 @@ tex.image = bpy.data.images.load("/downloads/coach3d/assets/textures/face_skin.p
 nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 print("SKIN_TEXTURE_WIRED")
 
-# ---------- retarget ----------
+# ---------- retarget (world-space, parent-aware) ----------
 MAP = {
  "root":"root","DEF-hips":"pelvis.L","DEF-spine.001":"spine02","DEF-spine.002":"spine03","DEF-spine.003":"spine05",
  "DEF-neck":"neck01","DEF-head":"head","DEF-shoulder.L":"clavicle.L","DEF-shoulder.R":"clavicle.R",
@@ -201,6 +201,13 @@ for ob in bpy.data.objects:
         src = ob
 Rs = {k: src.data.bones[k].matrix_local.to_quaternion() for k in MAP if k in src.data.bones}
 Rt = {v: tgt.data.bones[v].matrix_local.to_quaternion() for v in MAP.values() if v in tgt.data.bones}
+def depth(n):
+    d = 0; b = tgt.data.bones[n].parent
+    while b: d += 1; b = b.parent
+    return d
+TORDER = sorted(Rt.keys(), key=depth)
+ARM_BONES = {"upperarm01.L", "upperarm01.R", "lowerarm01.L", "lowerarm01.R", "wrist.L", "wrist.R"}
+INV = {v: k for k, v in MAP.items()}
 if src.animation_data is None: src.animation_data_create()
 tgt.animation_data_create()
 for pb in tgt.pose.bones: pb.rotation_mode = 'QUATERNION'
@@ -216,51 +223,78 @@ for act in list(bpy.data.actions):
     tgt.animation_data.action = na
     for f in range(f0, f1 + 1):
         bpy.context.scene.frame_set(f)
-        for sname, tname in MAP.items():
-            if sname not in Rs or tname not in Rt: continue
-            ps = src.pose.bones.get(sname); pt = tgt.pose.bones.get(tname)
+        src_rot = {}
+        for sname in MAP:
+            ps = src.pose.bones.get(sname)
+            if ps is not None:
+                src_rot[sname] = ps.matrix.to_quaternion()
+        pose_rot = {}
+        for tname in TORDER:
+            sname = INV.get(tname)
+            ps = src.pose.bones.get(sname)
+            pt = tgt.pose.bones.get(tname)
             if ps is None or pt is None: continue
-            qs = ps.matrix_basis.to_quaternion()
-            rs, rt = Rs[sname], Rt[tname]
-            pt.rotation_quaternion = rt.inverted() @ (rs @ qs @ rs.inverted()) @ rt
+            par = pt.parent
+            if par is not None and par.name in pose_rot:
+                base = pose_rot[par.name] @ (Rt[par.name].inverted() @ Rt[tname])
+            elif par is not None:
+                base = Rt[tname]
+            else:
+                base = Rt[tname]
+            if tname in ARM_BONES:
+                src_w = ps.matrix.to_quaternion()
+                desired = (src_w @ Rs[sname].inverted()) @ Rt[tname]
+                basis = base.inverted() @ desired
+            else:
+                bs = ps.matrix_basis.to_quaternion()
+                s_parent = ps.parent.name if ps.parent else None
+                if s_parent in Rs and par is not None:
+                    As = Rs[s_parent].inverted() @ Rs[sname]
+                else:
+                    As = Rs[sname]
+                basis = base.inverted() @ (base @ (Rs[sname].inverted() @ As @ bs @ As.inverted() @ Rs[sname]) @ Rt[tname].inverted() @ Rt[tname]) if False else (Rt[tname].inverted() @ (Rs[sname] @ bs @ Rs[sname].inverted()) @ Rt[tname])
+                basis = base.inverted() @ (base @ basis)
+            pt.rotation_quaternion = basis
             pt.keyframe_insert(data_path="rotation_quaternion", frame=f - f0 + 1)
+            pose_rot[tname] = base @ basis
     made.append(na.name)
 print("CLIPS", len(made))
 for ob in list(bpy.data.objects):
     if ob == src or (ob.type == 'MESH' and ob.parent == src):
         bpy.data.objects.remove(ob, do_unlink=True)
+keep = set(made)
+for a in list(bpy.data.actions):
+    if a.name not in keep:
+        bpy.data.actions.remove(a)
+print("ACTIONS_LEFT", len(bpy.data.actions))
 bpy.ops.wm.save_as_mainfile(filepath="/tmp/mh_final.blend")
 bpy.ops.export_scene.gltf(filepath="/downloads/coach3d/assets/players/mh_player.glb", export_format='GLB',
     export_animations=True, export_animation_mode='ACTIONS', export_skins=True, export_apply=False)
 print("SAVED_BASE")
 
-# ---------- close-up render (rest pose) ----------
+# ---------- pose verification renders ----------
 import math as _m
 sc = bpy.context.scene
-if tgt.animation_data:
-    tgt.animation_data.action = None
-sc.frame_set(1)
-dg = bpy.context.evaluated_depsgraph_get(); ev = human.evaluated_get(dg); m2 = ev.to_mesh()
-mw = human.matrix_world
-pts = [mw @ v.co for v in m2.vertices]
-top = max(p.z for p in pts); low = top - 0.26
-head = [p for p in pts if p.z > low]
-cx = sum(p.x for p in head)/len(head); cy = sum(p.y for p in head)/len(head); cz = (top+low)/2
-cd = bpy.data.cameras.new("C"); cd.lens = 75
+cd = bpy.data.cameras.new("C"); cd.lens = 50
 cam = bpy.data.objects.new("C", cd); sc.collection.objects.link(cam); sc.camera = cam
-hh = top - low
-dd = (hh/0.66)/(2*_m.tan(_m.atan(18.0/75.0)))
-cam.location = (cx + 0.012, cy - dd, cz + 0.004)
-cam.rotation_euler = (_m.radians(90), 0, _m.radians(1.5))
+cam.location = (2.6, -3.2, 1.5); cam.rotation_euler = (_m.radians(80), 0, _m.radians(38))
 ld = bpy.data.lights.new("L", type='SUN'); lo = bpy.data.objects.new("L", ld); sc.collection.objects.link(lo)
-lo.rotation_euler = (_m.radians(52), 0, _m.radians(34)); ld.energy = 2.5
-la = bpy.data.lights.new("F", type='AREA'); loa = bpy.data.objects.new("F", la); sc.collection.objects.link(loa)
-loa.location = (cx+0.40, cy-0.95, cz+0.05); loa.rotation_euler = (_m.radians(84),0,_m.radians(20)); la.energy = 38; la.size = 0.9
-lb = bpy.data.lights.new("R", type='AREA'); lob = bpy.data.objects.new("R", lb); sc.collection.objects.link(lob)
-lob.location = (cx-0.45, cy-0.75, cz+0.02); lob.rotation_euler = (_m.radians(88),0,_m.radians(-26)); lb.energy = 16; lb.size = 0.9
-sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.device='CPU'
-sc.render.resolution_x=640; sc.render.resolution_y=640
-sc.world = bpy.data.worlds.new("W"); sc.world.use_nodes=True
-sc.world.node_tree.nodes["Background"].inputs[0].default_value=(0.09,0.11,0.15,1)
-sc.render.filepath = "/downloads/face_v20.png"; bpy.ops.render.render(write_still=True)
+lo.rotation_euler = (_m.radians(55), 0, _m.radians(30)); ld.energy = 3.0
+sc.world = bpy.data.worlds.new("W"); sc.world.use_nodes = True
+sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.12, 0.14, 0.18, 1)
+sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.device='CPU'
+sc.render.resolution_x=480; sc.render.resolution_y=640
+for act_name, frame, out in (("MH_Idle_Loop_Rig", 12, "/downloads/pose_idle6.png"),
+                             ("MH_Jog_Fwd_Loop_Rig", 10, "/downloads/pose_jog6.png")):
+    a = bpy.data.actions.get(act_name)
+    if a is None:
+        print("MISSING", act_name); continue
+    tgt.animation_data.action = a
+    sc.frame_set(frame)
+    pb = tgt.pose.bones.get("upperarm01.L"); pw = tgt.pose.bones.get("wrist.L")
+    if pb: print("POSE", act_name, "upperarm", [round(v,2) for v in (tgt.matrix_world @ pb.head)], [round(v,2) for v in (tgt.matrix_world @ pb.tail)])
+    if pw: print("POSE", act_name, "wrist", [round(v,2) for v in (tgt.matrix_world @ pw.head)])
+    sc.render.filepath = out
+    bpy.ops.render.render(write_still=True)
+    print("RENDERED", out)
 print("DONE")
