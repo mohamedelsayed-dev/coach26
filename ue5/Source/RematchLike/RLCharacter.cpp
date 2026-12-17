@@ -63,8 +63,8 @@ ARLCharacter::ARLCharacter()
 	BootRMesh = MakePart(this, LegRPivot, TEXT("BootR"), Cube, FVector(4.f, 0.f, -53.f), FVector(24.f, 16.f, 9.f));
 
 	HipsMesh = MakePart(this, Cap, TEXT("Hips"), Cyl, FVector(0.f, 0.f, -14.f), FVector(30.f, 24.f, 24.f));
-	TorsoMesh = MakePart(this, Cap, TEXT("Torso"), Cyl, FVector(0.f, 0.f, 20.f), FVector(35.f, 26.f, 58.f));
-	ChestMesh = MakePart(this, Cap, TEXT("Chest"), Sphere, FVector(0.f, 0.f, 47.f), FVector(34.f, 26.f, 22.f));
+	TorsoMesh = MakePart(this, Cap, TEXT("Torso"), Cyl, FVector(0.f, 0.f, 22.f), FVector(44.f, 33.f, 66.f));
+	ChestMesh = MakePart(this, Cap, TEXT("Chest"), Sphere, FVector(0.f, 0.f, 50.f), FVector(45.f, 33.f, 28.f));
 	NeckMesh = MakePart(this, Cap, TEXT("Neck"), Cyl, FVector(0.f, 0.f, 54.f), FVector(11.f, 11.f, 12.f));
 
 	ArmLPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ArmLPivot"));
@@ -124,6 +124,9 @@ void ARLCharacter::BeginPlay()
 	}
 	// the rigged body keeps its own material, so the kit colour is carried by a torso and shorts shell
 	if (TorsoMesh) { TorsoMesh->SetVisibility(true); }
+	if (ChestMesh) { ChestMesh->SetVisibility(true); }
+	if (ArmLMesh) { ArmLMesh->SetVisibility(true); }
+	if (ArmRMesh) { ArmRMesh->SetVisibility(true); }
 	if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
 }
 
