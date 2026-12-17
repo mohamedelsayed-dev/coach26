@@ -152,7 +152,9 @@ UInstancedStaticMeshComponent* ARLPitch::MakeCrowdGroup(const FLinearColor& Colo
 void ARLPitch::AddCrowdInstance(float X, float Y, float Z, int32 Hash)
 {
 	if (CrowdGroups.Num() == 0) { return; }
-	const int32 G = Hash % CrowdGroups.Num();
+	// mostly dark clothing with occasional colour pops, like a real stand
+	static const int32 Weighted[20] = { 0, 1, 2, 9, 0, 1, 3, 4, 2, 0, 1, 5, 6, 9, 0, 7, 2, 1, 8, 3 };
+	const int32 G = Weighted[(Hash >> 3) % 20] % CrowdGroups.Num();
 	const float S = 0.92f + 0.16f * (float)((Hash / 7) % 5) / 4.f;
 	const FTransform T(FRotator(0.f, (float)(Hash % 360), 0.f),
 		FVector(X, Y, Z + (float)((Hash / 11) % 8)),
@@ -167,11 +169,11 @@ void ARLPitch::AddStands()
 
 	// crowd palette: mostly dark clothing with colour pops, so it reads as a crowd not a colour wall
 	static const FLinearColor Palette[10] = {
-		FLinearColor(0.045f, 0.05f, 0.075f), FLinearColor(0.09f, 0.10f, 0.14f),
-		FLinearColor(0.20f, 0.21f, 0.24f), FLinearColor(0.62f, 0.62f, 0.60f),
-		FLinearColor(0.58f, 0.13f, 0.15f), FLinearColor(0.74f, 0.38f, 0.12f),
-		FLinearColor(0.12f, 0.32f, 0.36f), FLinearColor(0.64f, 0.56f, 0.20f),
-		FLinearColor(0.25f, 0.20f, 0.38f), FLinearColor(0.30f, 0.31f, 0.33f) };
+		FLinearColor(0.035f, 0.04f, 0.06f), FLinearColor(0.08f, 0.09f, 0.13f),
+		FLinearColor(0.17f, 0.18f, 0.21f), FLinearColor(0.50f, 0.50f, 0.49f),
+		FLinearColor(0.40f, 0.09f, 0.11f), FLinearColor(0.50f, 0.24f, 0.09f),
+		FLinearColor(0.09f, 0.22f, 0.26f), FLinearColor(0.42f, 0.37f, 0.13f),
+		FLinearColor(0.20f, 0.16f, 0.30f), FLinearColor(0.26f, 0.27f, 0.29f) };
 	for (int32 i = 0; i < 10; ++i) { MakeCrowdGroup(Palette[i]); }
 
 	const int32 Tiers = 10;
