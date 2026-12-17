@@ -10,6 +10,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -132,56 +133,118 @@ void ARLPitch::AddGoal(float X, float Dir)
 	}
 }
 
+UInstancedStaticMeshComponent* ARLPitch::MakeCrowdGroup(const FLinearColor& Colour)
+{
+	if (!CubeMesh) { return nullptr; }
+	UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(this);
+	Comp->SetStaticMesh(CubeMesh);
+	Comp->SetupAttachment(Root);
+	Comp->RegisterComponent();
+	Comp->SetWorldLocation(FVector::ZeroVector);
+	Comp->SetMobility(EComponentMobility::Movable);
+	if (UMaterialInterface* M = MatFor(Colour)) { Comp->SetMaterial(0, M); }
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Comp->SetCastShadow(false);
+	CrowdGroups.Add(Comp);
+	return Comp;
+}
+
+void ARLPitch::AddCrowdInstance(float X, float Y, float Z, int32 Hash)
+{
+	if (CrowdGroups.Num() == 0) { return; }
+	const int32 G = Hash % CrowdGroups.Num();
+	const float S = 0.92f + 0.16f * (float)((Hash / 7) % 5) / 4.f;
+	const FTransform T(FRotator(0.f, (float)(Hash % 360), 0.f),
+		FVector(X, Y, Z + (float)((Hash / 11) % 8)),
+		FVector(0.30f * S, 0.30f * S, 0.36f * S));
+	CrowdGroups[G]->AddInstance(T);
+}
+
 void ARLPitch::AddStands()
 {
-	const FLinearColor Stand(0.22f, 0.16f, 0.42f);
-	const FLinearColor Stand2(0.10f, 0.30f, 0.36f);
-	AddBox(FVector(0.f, HalfWidth + 520.f, 240.f), FVector(HalfLength * 2.f + 1400.f, 700.f, 480.f), Stand, false, true);
-	AddBox(FVector(0.f, -HalfWidth - 520.f, 240.f), FVector(HalfLength * 2.f + 1400.f, 700.f, 480.f), Stand2, false, true);
-	AddBox(FVector(HalfLength + 620.f, 0.f, 240.f), FVector(700.f, HalfWidth * 2.f, 480.f), Stand2, false, true);
-	AddBox(FVector(-HalfLength - 620.f, 0.f, 240.f), FVector(700.f, HalfWidth * 2.f, 480.f), Stand, false, true);
+	const FLinearColor Concrete(0.15f, 0.16f, 0.19f);
+	const FLinearColor ConcreteDark(0.07f, 0.08f, 0.10f);
 
-	// block-colour crowd
-	const FLinearColor CrowdColours[4] = {
-		FLinearColor(0.95f, 0.62f, 0.18f), FLinearColor(0.90f, 0.28f, 0.42f),
-		FLinearColor(0.28f, 0.78f, 0.66f), FLinearColor(0.55f, 0.45f, 0.90f) };
-	for (int32 i = 0; i < 90; ++i)
+	// crowd palette: mostly dark clothing with colour pops, so it reads as a crowd not a colour wall
+	static const FLinearColor Palette[10] = {
+		FLinearColor(0.045f, 0.05f, 0.075f), FLinearColor(0.09f, 0.10f, 0.14f),
+		FLinearColor(0.20f, 0.21f, 0.24f), FLinearColor(0.62f, 0.62f, 0.60f),
+		FLinearColor(0.58f, 0.13f, 0.15f), FLinearColor(0.74f, 0.38f, 0.12f),
+		FLinearColor(0.12f, 0.32f, 0.36f), FLinearColor(0.64f, 0.56f, 0.20f),
+		FLinearColor(0.25f, 0.20f, 0.38f), FLinearColor(0.30f, 0.31f, 0.33f) };
+	for (int32 i = 0; i < 10; ++i) { MakeCrowdGroup(Palette[i]); }
+
+	const int32 Tiers = 10;
+	const float TierRise = 70.f;
+	const float TierDepth = 105.f;
+
+	// side stands: raked bowl of steps, two rows of people on every tier
+	for (int32 S = 0; S < 2; ++S)
 	{
-		const float T = (float)i / 89.f;
-		const float X = FMath::Lerp(-HalfLength - 300.f, HalfLength + 300.f, T);
-		const float SideY = (i % 2 == 0) ? (HalfWidth + 190.f) : -(HalfWidth + 190.f);
-		const float Dir = (SideY > 0.f) ? 1.f : -1.f;
-		for (int32 Tier = 0; Tier < 3; ++Tier)
+		const float Dir = (S == 0) ? 1.f : -1.f;
+		const float Y0 = Dir * (HalfWidth + 250.f);
+		const float Len = HalfLength * 2.f + 1300.f;
+		const int32 Cols = 132;
+		for (int32 T = 0; T < Tiers; ++T)
 		{
-			const float Z = 190.f + Tier * 115.f + (float)((i * 37) % 55);
-			const float Y = SideY + Dir * (float)Tier * 105.f;
-			AddBox(FVector(X, Y, Z), FVector(84.f, 84.f, 108.f), CrowdColours[(i + Tier) % 4], false, true);
-		}
-	}
-	// dense crowd painted on both end-stand faces
-	for (int32 End = 0; End < 2; ++End)
-	{
-		const float Dir = (End == 0) ? 1.f : -1.f;
-		const float FaceX = Dir * (HalfLength + 268.f);
-		for (int32 Row = 0; Row < 6; ++Row)
-		{
-			const float Z = 150.f + Row * 58.f;
-			for (int32 Col = 0; Col < 30; ++Col)
+			const float ZTop = 95.f + T * TierRise;
+			const float Y = Y0 + Dir * (T * TierDepth + TierDepth * 0.5f);
+			AddBox(FVector(0.f, Y, ZTop * 0.5f), FVector(Len, TierDepth, ZTop), Concrete, false, true);
+			for (int32 Row = 0; Row < 2; ++Row)
 			{
-				const int32 H = Row * 131 + Col * 977 + End * 31;
-				const float JY = (float)((H % 41) - 20) * 1.6f;
-				const float JZ = (float)((H / 7 % 23) - 11) * 0.9f;
-				const float Y = -HalfWidth - 210.f + Col * 145.f + JY;
-				const int32 Pick = (H / 13) % 4;
-				const float Shade = 0.62f + 0.38f * (float)((H / 3) % 5) / 4.f;
-				const FLinearColor C = CrowdColours[Pick] * Shade;
-				const float W = 78.f + (float)((H / 11) % 22);
-				AddBox(FVector(FaceX, Y, Z + JZ), FVector(14.f, W, 44.f + (float)((H / 17) % 10)), C, false, true);
+				const float YY = Y0 + Dir * (T * TierDepth + 28.f + Row * 48.f);
+				for (int32 I = 0; I < Cols; ++I)
+				{
+					const float X = -Len * 0.5f + 32.f + I * 40.f;
+					const int32 H = T * 7331 + I * 977 + Row * 131 + S * 17;
+					if ((H % 11) == 0) { continue; }
+					AddCrowdInstance(X + (float)(H % 13) - 6.f, YY, ZTop + 17.f, H);
+				}
 			}
 		}
+		const float YBack = Y0 + Dir * (Tiers * TierDepth + 40.f);
+		AddBox(FVector(0.f, YBack, 430.f), FVector(Len, 80.f, 860.f), ConcreteDark, false, true);
+		AddBox(FVector(0.f, YBack + Dir * 60.f, 905.f), FVector(Len, 200.f, 70.f), ConcreteDark, false, true);
 	}
-	AddBox(FVector(HalfLength + 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
-	AddBox(FVector(-HalfLength - 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
+
+	// end stands behind both goals, same rake, shorter run
+	for (int32 S = 0; S < 2; ++S)
+	{
+		const float Dir = (S == 0) ? 1.f : -1.f;
+		const float X0 = Dir * (HalfLength + 260.f);
+		const float Len = HalfWidth * 2.f + 1000.f;
+		const int32 Cols = 86;
+		for (int32 T = 0; T < Tiers; ++T)
+		{
+			const float ZTop = 95.f + T * TierRise;
+			const float X = X0 + Dir * (T * TierDepth + TierDepth * 0.5f);
+			AddBox(FVector(X, 0.f, ZTop * 0.5f), FVector(TierDepth, Len, ZTop), Concrete, false, true);
+			for (int32 Row = 0; Row < 2; ++Row)
+			{
+				const float XX = X0 + Dir * (T * TierDepth + 28.f + Row * 48.f);
+				for (int32 I = 0; I < Cols; ++I)
+				{
+					const float Y = -Len * 0.5f + 32.f + I * 40.f;
+					const int32 H = T * 5471 + I * 613 + Row * 89 + S * 29;
+					if ((H % 11) == 0) { continue; }
+					AddCrowdInstance(XX, Y + (float)(H % 13) - 6.f, ZTop + 17.f, H);
+				}
+			}
+		}
+		const float XBack = X0 + Dir * (Tiers * TierDepth + 40.f);
+		AddBox(FVector(XBack, 0.f, 430.f), FVector(80.f, Len, 860.f), ConcreteDark, false, true);
+		AddBox(FVector(XBack + Dir * 60.f, 0.f, 905.f), FVector(200.f, Len, 70.f), ConcreteDark, false, true);
+	}
+
+	// corner fillers close the bowl so no daylight leaks between stands
+	for (int32 C = 0; C < 4; ++C)
+	{
+		const float CX = ((C & 1) ? 1.f : -1.f) * (HalfLength + 880.f);
+		const float CY = ((C & 2) ? 1.f : -1.f) * (HalfWidth + 880.f);
+		AddBox(FVector(CX, CY, 430.f), FVector(700.f, 700.f, 860.f), ConcreteDark, false, true);
+	}
+
+	// floodlight pylons
 	for (int32 Corner = 0; Corner < 4; ++Corner)
 	{
 		const float CX = ((Corner & 1) ? 1.f : -1.f) * (HalfLength + 420.f);
@@ -230,27 +293,31 @@ void ARLPitch::AddLighting()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 3000.f), FRotator(-31.f, 35.f, 0.f), Params);
+	// low warm key sun: one strong direction so players cast real shadows across the pitch
+	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 3000.f), FRotator(-19.f, 42.f, 0.f), Params);
 	if (Sun)
 	{
 		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			LightComp->SetMobility(EComponentMobility::Movable);
-			LightComp->SetIntensity(2.6f);
+			LightComp->SetIntensity(7.5f);
 			LightComp->SetCastShadows(true);
-			LightComp->LightSourceAngle = 1.2f;
-			LightComp->SetLightColor(FLinearColor(1.f, 0.93f, 0.79f));
+			LightComp->LightSourceAngle = 0.9f;
+			LightComp->SetLightColor(FLinearColor(1.f, 0.90f, 0.74f));
 			LightComp->SetForwardShadingPriority(1);
+			LightComp->DynamicShadowDistanceMovableLight = 14000.f;
+			LightComp->DynamicShadowCascades = 4;
 		}
 	}
 
+	// very low ambient fills only: the flat overcast look came from flooding the scene with these
 	ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 2500.f), FRotator(-22.f, 175.f, 0.f), Params);
 	if (Fill)
 	{
 		if (UDirectionalLightComponent* FillComp = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
 		{
 			FillComp->SetMobility(EComponentMobility::Movable);
-			FillComp->SetIntensity(3.2f);
+			FillComp->SetIntensity(0.55f);
 			FillComp->SetLightColor(FLinearColor(0.55f, 0.68f, 1.f));
 			FillComp->SetCastShadows(false);
 			FillComp->SetForwardShadingPriority(0);
@@ -263,38 +330,25 @@ void ARLPitch::AddLighting()
 		if (UDirectionalLightComponent* RimComp = Cast<UDirectionalLightComponent>(Rim->GetLightComponent()))
 		{
 			RimComp->SetMobility(EComponentMobility::Movable);
-			RimComp->SetIntensity(1.8f);
+			RimComp->SetIntensity(0.35f);
 			RimComp->SetLightColor(FLinearColor(1.f, 0.85f, 0.7f));
 			RimComp->SetCastShadows(false);
 			RimComp->SetForwardShadingPriority(0);
 		}
 	}
 
-	ADirectionalLight* Rim2 = World->SpawnActor<ADirectionalLight>(FVector(0.f, 0.f, 2500.f), FRotator(-16.f, -60.f, 0.f), Params);
-	if (Rim2)
-	{
-		if (UDirectionalLightComponent* Rim2Comp = Cast<UDirectionalLightComponent>(Rim2->GetLightComponent()))
-		{
-			Rim2Comp->SetMobility(EComponentMobility::Movable);
-			Rim2Comp->SetIntensity(1.8f);
-			Rim2Comp->SetLightColor(FLinearColor(0.8f, 0.9f, 1.f));
-			Rim2Comp->SetCastShadows(false);
-			Rim2Comp->SetForwardShadingPriority(0);
-		}
-	}
-
 	World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
 
-	// thin atmospheric haze so the far stand sits back instead of reading as a flat wall
+	// haze that sits the far stand back instead of leaving it a hard wall
 	AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator, Params);
 	if (Fog)
 	{
 		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
 		{
-			FogComp->SetFogDensity(0.0055f);
-			FogComp->SetFogHeightFalloff(0.12f);
-			FogComp->SetFogInscatteringColor(FLinearColor(0.42f, 0.52f, 0.72f));
-			FogComp->SetStartDistance(4200.f);
+			FogComp->SetFogDensity(0.014f);
+			FogComp->SetFogHeightFalloff(0.30f);
+			FogComp->SetFogInscatteringColor(FLinearColor(0.60f, 0.68f, 0.82f));
+			FogComp->SetStartDistance(1800.f);
 		}
 	}
 
@@ -306,7 +360,7 @@ void ARLPitch::AddLighting()
 			SkyComp->SetMobility(EComponentMobility::Movable);
 			SkyComp->SourceType = ESkyLightSourceType::SLS_CapturedScene;
 			SkyComp->bRealTimeCapture = true;
-			SkyComp->SetIntensity(1.6f);
+			SkyComp->SetIntensity(1.0f);
 		}
 	}
 
@@ -318,23 +372,23 @@ void ARLPitch::AddLighting()
 		PP->Settings.bOverride_AutoExposureMethod = true;
 		PP->Settings.AutoExposureMethod = AEM_Histogram;
 		PP->Settings.bOverride_AutoExposureBias = true;
-		PP->Settings.AutoExposureBias = -0.4f;
+		PP->Settings.AutoExposureBias = 0.15f;
 		PP->Settings.bOverride_AutoExposureMinBrightness = true;
-		PP->Settings.AutoExposureMinBrightness = 0.85f;
+		PP->Settings.AutoExposureMinBrightness = 0.95f;
 		PP->Settings.bOverride_AutoExposureMaxBrightness = true;
-		PP->Settings.AutoExposureMaxBrightness = 2.0f;
+		PP->Settings.AutoExposureMaxBrightness = 1.25f;
 		PP->Settings.bOverride_ColorSaturation = true;
-		PP->Settings.ColorSaturation = FVector4(1.15f, 1.15f, 1.15f, 1.f);
+		PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 		PP->Settings.bOverride_ColorContrast = true;
-		PP->Settings.ColorContrast = FVector4(1.08f, 1.08f, 1.08f, 1.f);
+		PP->Settings.ColorContrast = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 		PP->Settings.bOverride_BloomIntensity = true;
-		PP->Settings.BloomIntensity = 0.55f;
+		PP->Settings.BloomIntensity = 0.65f;
 		PP->Settings.bOverride_VignetteIntensity = true;
-		PP->Settings.VignetteIntensity = 0.42f;
+		PP->Settings.VignetteIntensity = 0.38f;
 		PP->Settings.bOverride_FilmGrainIntensity = true;
-		PP->Settings.FilmGrainIntensity = 0.06f;
+		PP->Settings.FilmGrainIntensity = 0.05f;
 		PP->Settings.bOverride_ColorGamma = true;
-		PP->Settings.ColorGamma = FVector4(1.02f, 1.0f, 0.97f, 1.f);
+		PP->Settings.ColorGamma = FVector4(1.03f, 1.0f, 0.96f, 1.f);
 	}
 }
 
@@ -362,8 +416,8 @@ void ARLPitch::BeginPlay()
 	{
 		GrassA = UMaterialInstanceDynamic::Create(GrassBase, this);
 		GrassB = UMaterialInstanceDynamic::Create(GrassBase, this);
-		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.17f, 0.27f, 0.15f));
-		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.12f, 0.20f, 0.11f));
+		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.25f, 0.35f, 0.16f));
+		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.19f, 0.28f, 0.13f));
 		ColourMats.Add(GrassA);
 		ColourMats.Add(GrassB);
 	}

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "RLPitch.generated.h"
 
 UCLASS()
@@ -22,12 +23,15 @@ private:
 	UStaticMesh* CylMesh = nullptr;
 	UMaterialInterface* BaseMat = nullptr;
 	TArray<UMaterialInterface*> ColourMats;
+	UPROPERTY() TArray<UInstancedStaticMeshComponent*> CrowdGroups;
 
 	UMaterialInterface* MatFor(const FLinearColor& Colour);
 	UStaticMeshComponent* AddBox(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bCollide, bool bVisible);
 	UStaticMeshComponent* AddCyl(const FVector& Centre, float Radius, float Height, const FLinearColor& Colour);
 	void AddLine(const FVector& A, const FVector& B, float Thickness, const FLinearColor& Colour);
 	void AddCircle(const FVector& Centre, float Radius, int32 Segments, float Thickness, const FLinearColor& Colour);
+	UInstancedStaticMeshComponent* MakeCrowdGroup(const FLinearColor& Colour);
+	void AddCrowdInstance(float X, float Y, float Z, int32 Hash);
 	void AddGoal(float X, float Dir);
 	void AddStands();
 	void AddAdBoards();
