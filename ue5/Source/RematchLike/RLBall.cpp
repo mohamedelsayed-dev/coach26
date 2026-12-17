@@ -1,6 +1,9 @@
 #include "RLBall.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 ARLBall::ARLBall()
 {
@@ -21,12 +24,44 @@ ARLBall::ARLBall()
 	if (SphereMesh.Succeeded()) { Mesh->SetStaticMesh(SphereMesh.Object); }
 	Mesh->SetRelativeScale3D(FVector(0.22f));
 	Mesh->SetCastShadow(true);
+
+	// classic panelled football: white shell with dark patches so it reads at 22 cm
+	if (SphereMesh.Succeeded())
+	{
+		const int32 NumPatches = 12;
+		for (int32 i = 0; i < NumPatches; ++i)
+		{
+			const float Phi = FMath::Acos(1.f - 2.f * (i + 0.5f) / (float)NumPatches);
+			const float Theta = PI * (1.f + FMath::Sqrt(5.f)) * (float)i;
+			const FVector Dir(FMath::Sin(Phi) * FMath::Cos(Theta), FMath::Sin(Phi) * FMath::Sin(Theta), FMath::Cos(Phi));
+			UStaticMeshComponent* Patch = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Patch%d"), i));
+			Patch->SetupAttachment(Ball);
+			Patch->SetStaticMesh(SphereMesh.Object);
+			Patch->SetRelativeLocation(Dir * 9.4f);
+			Patch->SetRelativeScale3D(FVector(0.058f));
+			Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Patch->SetCastShadow(false);
+			Patches.Add(Patch);
+		}
+	}
 }
 
 void ARLBall::BeginPlay()
 {
 	Super::BeginPlay();
-	if (Mesh)
+
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	auto Paint = [Base](UStaticMeshComponent* Comp, const FLinearColor& Colour)
+	{
+		if (!Comp || !Base) { return; }
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Comp);
+		Mid->SetVectorParameterValue(TEXT("Color"), Colour);
+		Comp->SetMaterial(0, Mid);
+	};
+	Paint(Mesh, FLinearColor(0.93f, 0.93f, 0.90f));
+	for (UStaticMeshComponent* Patch : Patches) { Paint(Patch, FLinearColor(0.07f, 0.07f, 0.09f)); }
+
+	if (Mesh && FParse::Param(FCommandLine::Get(), TEXT("triposrball")))
 	{
 		UStaticMesh* Custom = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/football/StaticMeshes/football.football"));
 		if (Custom)

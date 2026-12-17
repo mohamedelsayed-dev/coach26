@@ -14,6 +14,7 @@ public:
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* Mesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USphereComponent* Ball;
+	UPROPERTY() TArray<UStaticMeshComponent*> Patches;
 	void Kick(const FVector& Impulse);
 	void ResetAt(const FVector& Loc);
 };
