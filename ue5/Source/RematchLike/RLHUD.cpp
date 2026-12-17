@@ -68,15 +68,16 @@ void ARLHUD::DrawHUD()
 
 	// radar, bottom right: 222 px circle centred near (1136, 577) at 1280x720
 	const FVector2D RadarCentre(1136.f * SX, 577.f * SY);
-	const float RadarRadius = 111.f * SX;
-	DrawRect(FLinearColor(0.03f, 0.04f, 0.07f, 0.55f), RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius, RadarRadius * 2.f, RadarRadius * 2.f);
+	const float RadarRadius = 98.f * SX;
+	// no filled panel: the reference radar is a faint glass ring, not a grey box
+	DrawRect(FLinearColor(0.04f, 0.06f, 0.09f, 0.16f), RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius, RadarRadius * 2.f, RadarRadius * 2.f);
 	{
 		FVector2D Prev = RadarCentre + FVector2D(RadarRadius, 0.f);
 		for (int32 i = 1; i <= 32; ++i)
 		{
 			const float Ang = (2.f * PI * i) / 32.f;
 			const FVector2D P = RadarCentre + FVector2D(FMath::Cos(Ang) * RadarRadius, FMath::Sin(Ang) * RadarRadius);
-			DrawLine(Prev.X, Prev.Y, P.X, P.Y, FLinearColor(0.55f, 0.75f, 0.85f, 0.75f), 1.5f);
+			DrawLine(Prev.X, Prev.Y, P.X, P.Y, FLinearColor(0.62f, 0.80f, 0.88f, 0.30f), 1.f);
 			Prev = P;
 		}
 	}
@@ -85,7 +86,7 @@ void ARLHUD::DrawHUD()
 		if (!P) { continue; }
 		const FVector L = P->GetActorLocation();
 		const FVector2D Dot = RadarCentre + FVector2D(L.X / 2400.f, L.Y / 2400.f) * RadarRadius;
-		DrawRect(P->Team == 0 ? Warm : Cool, Dot.X - 2.f * SX, Dot.Y - 2.f * SY, 4.f * SX, 4.f * SY);
+		DrawRect(P->Team == 0 ? Warm : Cool, Dot.X - 1.6f * SX, Dot.Y - 1.6f * SY, 3.2f * SX, 3.2f * SY);
 	}
 	if (GM->Ball)
 	{
