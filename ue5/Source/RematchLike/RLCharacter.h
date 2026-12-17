@@ -32,6 +32,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HairMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ChestMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HipsMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* NeckMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ForearmLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ForearmRMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HandLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HandRMesh;
+
 
 	void ApplyTeamColour();
 

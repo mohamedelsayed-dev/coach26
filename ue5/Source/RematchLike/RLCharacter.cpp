@@ -37,43 +37,49 @@ ARLCharacter::ARLCharacter()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	UStaticMesh* Cube = CubeMesh.Succeeded() ? CubeMesh.Object : nullptr;
 	UStaticMesh* Sphere = SphereMesh.Succeeded() ? SphereMesh.Object : nullptr;
+	UStaticMesh* Cyl = CylMesh.Succeeded() ? CylMesh.Object : nullptr;
 
 	USceneComponent* Cap = GetCapsuleComponent();
 
-	// legs pivot at the hip so a rotation reads as a stride
+	// rounded body: cylinders and spheres instead of slabs, so the silhouette reads as a person
 	LegLPivot = CreateDefaultSubobject<USceneComponent>(TEXT("LegLPivot"));
 	LegLPivot->SetupAttachment(Cap);
-	LegLPivot->SetRelativeLocation(FVector(0.f, -11.f, -34.f));
-	LegLMesh = MakePart(this, LegLPivot, TEXT("LegL"), Cube, FVector(0.f, 0.f, -27.f), FVector(17.f, 19.f, 54.f));
+	LegLPivot->SetRelativeLocation(FVector(0.f, -11.f, -30.f));
+	LegLMesh = MakePart(this, LegLPivot, TEXT("LegL"), Cyl, FVector(0.f, 0.f, -26.f), FVector(14.5f, 14.5f, 52.f));
+	SockLMesh = MakePart(this, LegLPivot, TEXT("SockL"), Cyl, FVector(0.f, 0.f, -44.f), FVector(15.f, 15.f, 20.f));
+	BootLMesh = MakePart(this, LegLPivot, TEXT("BootL"), Cube, FVector(4.f, 0.f, -53.f), FVector(24.f, 16.f, 9.f));
 
 	LegRPivot = CreateDefaultSubobject<USceneComponent>(TEXT("LegRPivot"));
 	LegRPivot->SetupAttachment(Cap);
-	LegRPivot->SetRelativeLocation(FVector(0.f, 11.f, -34.f));
-	LegRMesh = MakePart(this, LegRPivot, TEXT("LegR"), Cube, FVector(0.f, 0.f, -27.f), FVector(17.f, 19.f, 54.f));
+	LegRPivot->SetRelativeLocation(FVector(0.f, 11.f, -30.f));
+	LegRMesh = MakePart(this, LegRPivot, TEXT("LegR"), Cyl, FVector(0.f, 0.f, -26.f), FVector(14.5f, 14.5f, 52.f));
+	SockRMesh = MakePart(this, LegRPivot, TEXT("SockR"), Cyl, FVector(0.f, 0.f, -44.f), FVector(15.f, 15.f, 20.f));
+	BootRMesh = MakePart(this, LegRPivot, TEXT("BootR"), Cube, FVector(4.f, 0.f, -53.f), FVector(24.f, 16.f, 9.f));
 
-	// sock and boot on the lower leg so the leg is not one solid block
-	SockLMesh = MakePart(this, LegLPivot, TEXT("SockL"), Cube, FVector(0.f, 0.f, -40.f), FVector(16.5f, 18.5f, 24.f));
-	BootLMesh = MakePart(this, LegLPivot, TEXT("BootL"), Cube, FVector(4.f, 0.f, -52.f), FVector(24.f, 17.f, 9.f));
-	SockRMesh = MakePart(this, LegRPivot, TEXT("SockR"), Cube, FVector(0.f, 0.f, -40.f), FVector(16.5f, 18.5f, 24.f));
-	BootRMesh = MakePart(this, LegRPivot, TEXT("BootR"), Cube, FVector(4.f, 0.f, -52.f), FVector(24.f, 17.f, 9.f));
-
-	ShortsMesh = MakePart(this, Cap, TEXT("Shorts"), Cube, FVector(0.f, 0.f, -22.f), FVector(40.f, 30.f, 26.f));
-	TorsoMesh = MakePart(this, Cap, TEXT("Torso"), Cube, FVector(0.f, 0.f, 22.f), FVector(42.f, 26.f, 60.f));
+	HipsMesh = MakePart(this, Cap, TEXT("Hips"), Cyl, FVector(0.f, 0.f, -14.f), FVector(30.f, 24.f, 24.f));
+	TorsoMesh = MakePart(this, Cap, TEXT("Torso"), Cyl, FVector(0.f, 0.f, 20.f), FVector(35.f, 26.f, 58.f));
+	ChestMesh = MakePart(this, Cap, TEXT("Chest"), Sphere, FVector(0.f, 0.f, 47.f), FVector(34.f, 26.f, 22.f));
+	NeckMesh = MakePart(this, Cap, TEXT("Neck"), Cyl, FVector(0.f, 0.f, 54.f), FVector(11.f, 11.f, 12.f));
 
 	ArmLPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ArmLPivot"));
 	ArmLPivot->SetupAttachment(Cap);
-	ArmLPivot->SetRelativeLocation(FVector(0.f, -25.f, 46.f));
-	ArmLMesh = MakePart(this, ArmLPivot, TEXT("ArmL"), Cube, FVector(0.f, 0.f, -21.f), FVector(13.f, 13.f, 44.f));
+	ArmLPivot->SetRelativeLocation(FVector(0.f, -21.f, 44.f));
+	ArmLMesh = MakePart(this, ArmLPivot, TEXT("ArmL"), Cyl, FVector(0.f, 0.f, -11.f), FVector(11.5f, 11.5f, 24.f));
+	ForearmLMesh = MakePart(this, ArmLPivot, TEXT("ForearmL"), Cyl, FVector(0.f, 0.f, -29.f), FVector(10.f, 10.f, 20.f));
+	HandLMesh = MakePart(this, ArmLPivot, TEXT("HandL"), Sphere, FVector(0.f, 0.f, -42.f), FVector(10.f, 10.f, 11.f));
 
 	ArmRPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ArmRPivot"));
 	ArmRPivot->SetupAttachment(Cap);
-	ArmRPivot->SetRelativeLocation(FVector(0.f, 25.f, 46.f));
-	ArmRMesh = MakePart(this, ArmRPivot, TEXT("ArmR"), Cube, FVector(0.f, 0.f, -21.f), FVector(13.f, 13.f, 44.f));
+	ArmRPivot->SetRelativeLocation(FVector(0.f, 21.f, 44.f));
+	ArmRMesh = MakePart(this, ArmRPivot, TEXT("ArmR"), Cyl, FVector(0.f, 0.f, -11.f), FVector(11.5f, 11.5f, 24.f));
+	ForearmRMesh = MakePart(this, ArmRPivot, TEXT("ForearmR"), Cyl, FVector(0.f, 0.f, -29.f), FVector(10.f, 10.f, 20.f));
+	HandRMesh = MakePart(this, ArmRPivot, TEXT("HandR"), Sphere, FVector(0.f, 0.f, -42.f), FVector(10.f, 10.f, 11.f));
 
-	HeadMesh = MakePart(this, Cap, TEXT("Head"), Sphere, FVector(0.f, 0.f, 64.f), FVector(28.f, 28.f, 30.f));
-	HairMesh = MakePart(this, Cap, TEXT("Hair"), Sphere, FVector(0.f, 0.f, 73.f), FVector(27.f, 27.f, 17.f));
+	HeadMesh = MakePart(this, Cap, TEXT("Head"), Sphere, FVector(0.f, 0.f, 65.f), FVector(24.f, 24.f, 27.f));
+	HairMesh = MakePart(this, Cap, TEXT("Hair"), Sphere, FVector(0.f, 0.f, 70.f), FVector(24.5f, 24.5f, 17.f));
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
@@ -98,13 +104,17 @@ void ARLCharacter::ApplyTeamColour()
 		Comp->SetMaterial(0, Mid);
 	};
 
-	const FLinearColor Kit = (Team == 0) ? FLinearColor(0.98f, 0.33f, 0.10f) : FLinearColor(0.06f, 0.55f, 0.86f);
-	const FLinearColor Shorts = (Team == 0) ? FLinearColor(0.10f, 0.09f, 0.13f) : FLinearColor(0.92f, 0.94f, 0.97f);
-	const FLinearColor Sock = (Team == 0) ? FLinearColor(0.10f, 0.09f, 0.13f) : FLinearColor(0.06f, 0.32f, 0.52f);
-	const FLinearColor Skin(0.80f, 0.58f, 0.42f);
+	const FLinearColor Kit = (Team == 0) ? FLinearColor(0.95f, 0.32f, 0.10f) : FLinearColor(0.05f, 0.50f, 0.88f);
+	const FLinearColor Shorts = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.93f, 0.95f, 0.98f);
+	const FLinearColor Sock = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.05f, 0.28f, 0.50f);
+	const FLinearColor Skin(0.82f, 0.60f, 0.44f);
 	const FLinearColor Hair(0.10f, 0.07f, 0.06f);
 
 	Paint(TorsoMesh, Kit);
+	Paint(ChestMesh, Kit);
+	Paint(ArmLMesh, Kit);
+	Paint(ArmRMesh, Kit);
+	Paint(HipsMesh, Shorts);
 	Paint(ShortsMesh, Shorts);
 	Paint(LegLMesh, Skin);
 	Paint(LegRMesh, Skin);
@@ -112,8 +122,11 @@ void ARLCharacter::ApplyTeamColour()
 	Paint(SockRMesh, Sock);
 	Paint(BootLMesh, FLinearColor(0.05f, 0.05f, 0.06f));
 	Paint(BootRMesh, FLinearColor(0.05f, 0.05f, 0.06f));
-	Paint(ArmLMesh, Skin);
-	Paint(ArmRMesh, Skin);
+	Paint(ForearmLMesh, Skin);
+	Paint(ForearmRMesh, Skin);
+	Paint(HandLMesh, Skin);
+	Paint(HandRMesh, Skin);
+	Paint(NeckMesh, Skin);
 	Paint(HeadMesh, Skin);
 	Paint(HairMesh, Hair);
 }
