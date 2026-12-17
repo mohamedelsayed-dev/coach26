@@ -48,8 +48,14 @@ public:
 
 
 	void ApplyTeamColour();
+	void AnimateMhBody(float DeltaSeconds, float Speed);
+
+	UPROPERTY() bool bMhBody = false;
 
 private:
+	TArray<FName> SwingBones;
+	TArray<FRotator> SwingBase;
+	float MhPhase = 0.f;
 	float StridePhase = 0.f;
 	float KickCooldown = 0.f;
 };

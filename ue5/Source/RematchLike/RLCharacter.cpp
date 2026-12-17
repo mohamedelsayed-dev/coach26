@@ -107,9 +107,31 @@ void ARLCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!SkeletalBody) { return; }
-	USkeletalMesh* SkelMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
+	// prefer a real MetaHuman body from the engine's MetaHuman plugin content, fall back to the mannequin
+	USkeletalMesh* MhBody = nullptr; // MetaHuman body needs a retargeted animation set before it can replace the mannequin
+	USkeletalMesh* SkelMesh = MhBody ? MhBody : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 	if (!SkelMesh) { return; }
 	SkeletalBody->SetSkeletalMesh(SkelMesh);
+	if (MhBody)
+	{
+		SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
+		bMhBody = true;
+		if (TorsoMesh)
+		{
+			TorsoMesh->SetRelativeLocation(FVector(0.f, 0.f, 112.f));
+			TorsoMesh->SetRelativeScale3D(FVector(0.62f, 0.46f, 0.95f));
+		}
+		if (ChestMesh)
+		{
+			ChestMesh->SetRelativeLocation(FVector(0.f, 0.f, 143.f));
+			ChestMesh->SetRelativeScale3D(FVector(0.64f, 0.48f, 0.30f));
+		}
+		if (ShortsMesh)
+		{
+			ShortsMesh->SetRelativeLocation(FVector(0.f, 0.f, 88.f));
+			ShortsMesh->SetRelativeScale3D(FVector(0.60f, 0.44f, 0.34f));
+		}
+	}
 	AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
 	AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
 	AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
@@ -128,6 +150,11 @@ void ARLCharacter::BeginPlay()
 	if (ArmLMesh) { ArmLMesh->SetVisibility(true); }
 	if (ArmRMesh) { ArmRMesh->SetVisibility(true); }
 	if (ShortsMesh) { ShortsMesh->SetVisibility(true); }
+}
+
+void ARLCharacter::AnimateMhBody(float DeltaSeconds, float Speed)
+{
+	// placeholder: the MetaHuman body needs a retargeted animation set before it can replace the mannequin
 }
 
 void ARLCharacter::ApplyTeamColour()
@@ -199,7 +226,7 @@ void ARLCharacter::Tick(float DeltaSeconds)
 
 	const float Speed = GetVelocity().Size2D();
 
-	if (SkeletalBody && SkeletalBody->IsVisible())
+	if (SkeletalBody && SkeletalBody->IsVisible() && !bMhBody)
 	{
 		UAnimSequence* Want = (Speed < 20.f) ? AnimIdle : (Speed < 320.f ? AnimWalk : AnimRun);
 		if (Want && Want != CurrentAnim)
@@ -208,6 +235,7 @@ void ARLCharacter::Tick(float DeltaSeconds)
 			CurrentAnim = Want;
 		}
 	}
+	if (bMhBody) { AnimateMhBody(DeltaSeconds, Speed); }
 
 	StridePhase += DeltaSeconds * (2.0f + Speed / 90.f) * (Speed > 20.f ? 1.f : 0.f);
 	const float Swing = (Speed > 20.f) ? FMath::Sin(StridePhase) * FMath::Clamp(Speed / 700.f, 0.f, 1.f) * 42.f : 0.f;
