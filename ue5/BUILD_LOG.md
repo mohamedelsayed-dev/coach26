@@ -1,0 +1,22 @@
+# Rematch-like build log (ue5 branch)
+
+## Proven on the box (instance 66458194, RTX 3090, Spain)
+- UE 5.9 Linux at /opt/UnrealEngine; project at /opt/rematch; KDE Plasma desktop on DISPLAY :20 with x11vnc + Selkies.
+- Game compiles (RematchLikeEditor Linux Development) and runs windowed; match loop works: goals, clock, restarts, Last Defense, FULL TIME.
+- Android toolchain by hand (JDK 17, SDK android-36, build-tools 36.1.0, NDK 27.2.12479018, cmake 3.22.1) and APK built: Binaries/Android/RematchLike-arm64.apk (121 MB). Too big for GitHub's 100 MB file limit; rebuild with tools/android_build.sh.
+
+## Camera, measured against the reference spec
+Reference targets: body height 27.78% of screen height (P05-P95 23.33-31.94), horizontal centre 43.67% (41.56-46.02).
+Measured after FollowDistance 565: user player 163 px of 600 = 27.2% body height, horizontal centre 44.5%. Both inside the reference band.
+
+## Asset pipeline (free models only)
+- Wan 2.2 (text to image) -> /opt/ai/venv, sequential CPU offload, 576x320.
+- TripoSR (image to mesh): /opt/ai/t2 venv, produced a textured GLB, imported to UE as /Game/Props/football, proven rendering in the match build.
+- TRELLIS.2: installed and compiled, blocked on the DINOv3 image encoder. The Meta DINOv3 repo is gated **manual**: the access request was submitted on the account's own supplied details (Lucas Bennett, 20/04/2002, Egypt, Freelancer, job title "Other" because the dropdown has no Freelancer option) and is awaiting review by Meta. Token returns HTTP 401 until approved.
+- Fallback if the gate never opens: original microsoft/TRELLIS uses DINOv2 and is ungated.
+
+## Licence attribution obligations
+Anything shipped that uses the DINOv3 encoder must display **"Built with DINOv3"** (Meta DINOv3 licence, commercial use permitted, royalty-free; pass the licence on when redistributing the model). DINOv3 is currently only used as an encoder inside TRELLIS.2 for prop generation, not in the shipped game binary.
+
+## Cost, from Vast's own billing
+Instance 66458194 bills $0.341/hr, itemised as a single "Instance" line. Volume $0.00, Storage page: no volumes. Container disk (250 GB, 179 GB used) is inside the instance rate, not a separate $/GB line. Auto top-up reads "Enabled but not configured", so it cannot charge the card. Destroying the instance ends all charges.

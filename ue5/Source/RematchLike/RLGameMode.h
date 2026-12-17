@@ -41,6 +41,7 @@ public:
 	UPROPERTY(BlueprintReadOnly) ARLPitch* Pitch = nullptr;
 	UPROPERTY(BlueprintReadOnly) TArray<ARLCharacter*> Players;
 	UPROPERTY(BlueprintReadOnly) ARLCharacter* UserPlayer = nullptr;
+	UPROPERTY() AActor* PropShowActor = nullptr;
 
 	ARLCharacter* GetChaser(int32 Team) const;
 	ARLCharacter* GetSupport(int32 Team) const;

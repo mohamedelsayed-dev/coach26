@@ -5,16 +5,21 @@
 ARLBall::ARLBall()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	Ball = CreateDefaultSubobject<USphereComponent>(TEXT("Ball"));
+	Ball->InitSphereRadius(11.f);
+	Ball->SetCollisionProfileName(TEXT("PhysicsActor"));
+	Ball->SetSimulatePhysics(true);
+	Ball->SetLinearDamping(0.25f);
+	Ball->SetAngularDamping(0.4f);
+	Ball->SetMassOverrideInKg(NAME_None, 0.43f, true);
+	RootComponent = Ball;
+
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
+	Mesh->SetupAttachment(Ball);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereMesh.Succeeded()) { Mesh->SetStaticMesh(SphereMesh.Object); }
 	Mesh->SetRelativeScale3D(FVector(0.22f));
-	Mesh->SetCollisionProfileName(TEXT("PhysicsActor"));
-	Mesh->SetSimulatePhysics(true);
-	Mesh->SetLinearDamping(0.25f);
-	Mesh->SetAngularDamping(0.4f);
-	Mesh->SetMassOverrideInKg(NAME_None, 0.43f, true);
 	Mesh->SetCastShadow(true);
 }
 
@@ -23,33 +28,38 @@ void ARLBall::BeginPlay()
 	Super::BeginPlay();
 	if (Mesh)
 	{
-		UStaticMesh* Custom = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/football.football"));
+		UStaticMesh* Custom = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/football/StaticMeshes/football.football"));
 		if (Custom)
 		{
 			Mesh->SetStaticMesh(Custom);
-			Mesh->SetRelativeScale3D(FVector(1.f));
+			const FVector Sz = Custom->GetBoundingBox().GetSize();
+			const float MaxDim = FMath::Max3(Sz.X, Sz.Y, Sz.Z);
+			if (MaxDim > 1.f) { Mesh->SetRelativeScale3D(FVector(22.f / MaxDim)); }
 			UE_LOG(LogTemp, Warning, TEXT("RLBALL generated mesh bounds=%s"), *Custom->GetBoundingBox().GetSize().ToCompactString());
 		}
-		Mesh->SetSimulatePhysics(true);
-		Mesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
-		Mesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
-		UE_LOG(LogTemp, Warning, TEXT("RLBALL simulating=%d mass=%.2f"), Mesh->IsSimulatingPhysics() ? 1 : 0, Mesh->GetMass());
+	}
+	if (Ball)
+	{
+		Ball->SetSimulatePhysics(true);
+		Ball->SetPhysicsLinearVelocity(FVector::ZeroVector);
+		Ball->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 	}
 }
 
 void ARLBall::Kick(const FVector& Impulse)
 {
-	if (Mesh->IsSimulatingPhysics())
+	if (Ball && Ball->IsSimulatingPhysics())
 	{
-		Mesh->AddImpulse(Impulse, NAME_None, false);
+		Ball->AddImpulse(Impulse, NAME_None, false);
 	}
 }
 
 void ARLBall::ResetAt(const FVector& Loc)
 {
-	Mesh->SetSimulatePhysics(false);
+	if (!Ball) { return; }
+	Ball->SetSimulatePhysics(false);
 	SetActorLocation(Loc + FVector(0.f, 0.f, 60.f));
-	Mesh->SetSimulatePhysics(true);
-	Mesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
-	Mesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	Ball->SetSimulatePhysics(true);
+	Ball->SetPhysicsLinearVelocity(FVector::ZeroVector);
+	Ball->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 }

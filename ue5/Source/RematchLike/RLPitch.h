@@ -30,5 +30,6 @@ private:
 	void AddCircle(const FVector& Centre, float Radius, int32 Segments, float Thickness, const FLinearColor& Colour);
 	void AddGoal(float X, float Dir);
 	void AddStands();
+	void AddAdBoards();
 	void AddLighting();
 };

@@ -5,6 +5,8 @@
 #include "RLCameraPawn.h"
 #include "RLHUD.h"
 #include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 
 ARLGameMode::ARLGameMode()
 {
@@ -33,6 +35,23 @@ void ARLGameMode::BeginPlay()
 	{
 		MatchLength = CmdMatchLen;
 		MatchClock = CmdMatchLen;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("propshow")))
+	{
+		UStaticMesh* PropMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/football/StaticMeshes/football.football"));
+		if (PropMesh)
+		{
+			AStaticMeshActor* Show = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, 110.f), FRotator::ZeroRotator, Params);
+			if (Show)
+			{
+				UStaticMeshComponent* PC = Show->GetStaticMeshComponent();
+				PC->SetStaticMesh(PropMesh);
+				const FVector Sz = PropMesh->GetBoundingBox().GetSize();
+				PC->SetWorldScale3D(FVector(200.f / FMath::Max(1.f, FMath::Max3(Sz.X, Sz.Y, Sz.Z))));
+				PC->SetMobility(EComponentMobility::Movable);
+				PropShowActor = Show;
+			}
+		}
 	}
 	Phase = ERLPhase::FirstHalf;
 	Pitch = World->SpawnActor<ARLPitch>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
@@ -134,6 +153,7 @@ void ARLGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (PropShowActor) { PropShowActor->AddActorLocalRotation(FRotator(0.f, DeltaSeconds * 40.f, 0.f)); }
 	if (GoalFlash > 0.f) { GoalFlash = FMath::Max(0.f, GoalFlash - DeltaSeconds * 0.35f); }
 
 	if (ToastClock > 0.f) { ToastClock = FMath::Max(0.f, ToastClock - DeltaSeconds); }

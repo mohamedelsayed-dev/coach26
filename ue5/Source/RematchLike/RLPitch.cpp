@@ -126,9 +126,63 @@ void ARLPitch::AddStands()
 	{
 		const float T = (float)i / 89.f;
 		const float X = FMath::Lerp(-HalfLength - 300.f, HalfLength + 300.f, T);
-		const float SideY = (i % 2 == 0) ? (HalfWidth + 200.f) : -(HalfWidth + 200.f);
-		const float Z = 210.f + (float)((i * 37) % 90);
-		AddBox(FVector(X, SideY, Z), FVector(90.f, 90.f, 120.f), CrowdColours[i % 4], false, true);
+		const float SideY = (i % 2 == 0) ? (HalfWidth + 190.f) : -(HalfWidth + 190.f);
+		const float Dir = (SideY > 0.f) ? 1.f : -1.f;
+		for (int32 Tier = 0; Tier < 3; ++Tier)
+		{
+			const float Z = 190.f + Tier * 115.f + (float)((i * 37) % 55);
+			const float Y = SideY + Dir * (float)Tier * 105.f;
+			AddBox(FVector(X, Y, Z), FVector(84.f, 84.f, 108.f), CrowdColours[(i + Tier) % 4], false, true);
+		}
+	}
+	// dense crowd painted on both end-stand faces
+	for (int32 End = 0; End < 2; ++End)
+	{
+		const float Dir = (End == 0) ? 1.f : -1.f;
+		const float FaceX = Dir * (HalfLength + 268.f);
+		for (int32 Row = 0; Row < 6; ++Row)
+		{
+			const float Z = 150.f + Row * 58.f;
+			for (int32 Col = 0; Col < 30; ++Col)
+			{
+				const float Y = -HalfWidth - 210.f + Col * 145.f;
+				const int32 Pick = (Row * 7 + Col * 3 + End) % 4;
+				const float Shade = 0.75f + 0.25f * (float)((Row + Col) % 3) / 2.f;
+				FLinearColor C = CrowdColours[Pick] * Shade;
+				AddBox(FVector(FaceX, Y, Z), FVector(14.f, 96.f, 46.f), C, false, true);
+			}
+		}
+	}
+	AddAdBoards();
+}
+
+void ARLPitch::AddAdBoards()
+{
+	const FLinearColor Brands[5] = {
+		FLinearColor(0.92f, 0.12f, 0.42f), FLinearColor(0.04f, 0.70f, 0.86f),
+		FLinearColor(0.97f, 0.72f, 0.08f), FLinearColor(0.52f, 0.16f, 0.94f), FLinearColor(0.10f, 0.82f, 0.42f) };
+	const float BoardH = 78.f;
+	const float BoardZ = 39.f;
+	const float BoardY = HalfWidth + 128.f;
+	const float SegLen = 620.f;
+	int32 Idx = 0;
+	for (float X = -HalfLength - 150.f; X < HalfLength + 150.f; X += SegLen)
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const float Y = (Side == 0) ? BoardY : -BoardY;
+			AddBox(FVector(X + SegLen * 0.5f, Y, BoardZ), FVector(SegLen - 26.f, 18.f, BoardH), Brands[Idx % 5], false, true);
+			++Idx;
+		}
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const float X = (Side == 0) ? (HalfLength + 290.f) : -(HalfLength + 290.f);
+		for (float Y = -HalfWidth + 100.f; Y < HalfWidth - 100.f; Y += SegLen)
+		{
+			AddBox(FVector(X, Y + SegLen * 0.5f, BoardZ), FVector(18.f, SegLen - 26.f, BoardH), Brands[Idx % 5], false, true);
+			++Idx;
+		}
 	}
 }
 
@@ -145,7 +199,9 @@ void ARLPitch::AddLighting()
 		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			LightComp->SetMobility(EComponentMobility::Movable);
-			LightComp->SetIntensity(2.4f);
+			LightComp->SetIntensity(2.15f);
+			LightComp->SetCastShadows(true);
+			LightComp->LightSourceAngle = 1.2f;
 			LightComp->SetLightColor(FLinearColor(1.f, 0.95f, 0.86f));
 			LightComp->SetForwardShadingPriority(1);
 		}
@@ -220,7 +276,15 @@ void ARLPitch::AddLighting()
 		PP->Settings.bOverride_ColorSaturation = true;
 		PP->Settings.ColorSaturation = FVector4(1.15f, 1.15f, 1.15f, 1.f);
 		PP->Settings.bOverride_ColorContrast = true;
-		PP->Settings.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1.f);
+		PP->Settings.ColorContrast = FVector4(1.08f, 1.08f, 1.08f, 1.f);
+		PP->Settings.bOverride_BloomIntensity = true;
+		PP->Settings.BloomIntensity = 0.55f;
+		PP->Settings.bOverride_VignetteIntensity = true;
+		PP->Settings.VignetteIntensity = 0.42f;
+		PP->Settings.bOverride_FilmGrainIntensity = true;
+		PP->Settings.FilmGrainIntensity = 0.06f;
+		PP->Settings.bOverride_ColorGamma = true;
+		PP->Settings.ColorGamma = FVector4(1.02f, 1.0f, 0.97f, 1.f);
 	}
 }
 
@@ -228,8 +292,8 @@ void ARLPitch::BeginPlay()
 {
 	Super::BeginPlay();
 
-	const FLinearColor GrassDark(0.012f, 0.105f, 0.045f);
-	const FLinearColor GrassLight(0.020f, 0.150f, 0.062f);
+	const FLinearColor GrassDark(0.010f, 0.082f, 0.038f);
+	const FLinearColor GrassLight(0.018f, 0.122f, 0.052f);
 	const FLinearColor LineCol(0.92f, 0.95f, 0.92f);
 
 	// ground slab (collides)
