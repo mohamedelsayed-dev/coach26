@@ -113,14 +113,14 @@ func _build_world() -> void:
 	e.ambient_light_energy = 0.85
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
+	e.tonemap_exposure = 0.92
 	e.tonemap_white = 4.0
 
 	e.glow_enabled = true
-	e.glow_intensity = 0.5
+	e.glow_intensity = 0.95
 	e.glow_strength = 1.0
-	e.glow_bloom = 0.04
-	e.glow_hdr_threshold = 1.0
+	e.glow_bloom = 0.14
+	e.glow_hdr_threshold = 0.85
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
 	# Forward+ only features: ignored by the web Compatibility build, active on Android.
@@ -177,6 +177,7 @@ func _build_world() -> void:
 
 	_stadium()
 	_pitch_overlay()
+	_crowd()
 	_floodlights()
 
 
@@ -234,6 +235,7 @@ func _pitch_overlay() -> void:
 	pl.mesh = pm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load("res://assets/textures/pitch_albedo.png")
+	mat.albedo_color = Color(0.44, 0.66, 0.40)
 	mat.normal_enabled = true
 	mat.normal_texture = load("res://assets/textures/pitch_normal.png")
 	mat.normal_scale = 1.2
@@ -288,6 +290,58 @@ func _deep_pitch_texture() -> ImageTexture:
 	img.fill_rect(Rect2i(w - bw - 2, cy - bd / 2, 2, bd), line)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## Massed crowd in the stands: a few thousand instanced figures, dark and dense,
+## because empty seats are what made the stadium read as a void.
+func _crowd() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.26
+	cap.height = 1.05
+	cap.radial_segments = 6
+	cap.rings = 3
+	mm.mesh = cap
+	var mats: Array[Transform3D] = []
+	var cols: Array[Color] = []
+	var palette := [Color("1b2436"), Color("232c40"), Color("2e2540"), Color("3a2b33"),
+		Color("1f3348"), Color("33262e"), Color("28303a"), Color("3d3446")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260626
+	var rows := 12
+	for r in range(rows):
+		var y := 1.15 + r * 0.78
+		var x := -30.0
+		while x <= 30.0:
+			for side in [-1.0, 1.0]:
+				var z: float = side * (PZ + 5.0 + r * 1.15)
+				mats.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)),
+					Vector3(x + rng.randf_range(-0.18, 0.18), y + rng.randf_range(-0.08, 0.12), z)))
+				cols.append(palette[rng.randi_range(0, palette.size() - 1)])
+			x += 0.92
+		var zz := -19.0
+		while zz <= 19.0:
+			for side2 in [-1.0, 1.0]:
+				var xx: float = side2 * (PX + 5.0 + r * 1.15)
+				mats.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)),
+					Vector3(xx, y + rng.randf_range(-0.08, 0.12), zz + rng.randf_range(-0.18, 0.18))))
+				cols.append(palette[rng.randi_range(0, palette.size() - 1)])
+			zz += 0.92
+	mm.instance_count = mats.size()
+	for i in range(mats.size()):
+		mm.set_instance_transform(i, mats[i])
+		mm.set_instance_color(i, cols[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	var cmat := StandardMaterial3D.new()
+	cmat.vertex_color_use_as_albedo = true
+	cmat.roughness = 0.95
+	cmat.albedo_color = Color(1, 1, 1)
+	mmi.material_override = cmat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	print("CROWD ", mats.size())
 
 func _floodlights() -> void:
 	for corner in [Vector3(-1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(1, 0, 1)]:
@@ -462,6 +516,24 @@ func _stands() -> void:
 		lamp.material_override = lamp_mat
 		lamp.position = pole.position + Vector3(0, 11.5, 0)
 		add_child(lamp)
+		var cone := MeshInstance3D.new()
+		var cn := CylinderMesh.new()
+		cn.top_radius = 2.4
+		cn.bottom_radius = 15.0
+		cn.height = 26.0
+		cn.cap_top = false
+		cn.cap_bottom = false
+		cone.mesh = cn
+		var cmat := StandardMaterial3D.new()
+		cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cmat.albedo_color = Color(0.72, 0.82, 1.0, 0.05)
+		cmat.disable_receive_shadows = true
+		cone.material_override = cmat
+		cone.position = lamp.position + Vector3(0, -13.5, 0)
+		add_child(cone)
 
 func _crowd_texture() -> ImageTexture:
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
