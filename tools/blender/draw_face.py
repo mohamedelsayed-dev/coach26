@@ -3,13 +3,13 @@ from PIL import Image, ImageDraw, ImageFilter
 S = 2048
 random.seed(7)
 # base skin: warm tone with fine noise
-base = Image.new("RGB", (S, S), (198, 152, 126))
+base = Image.new("RGB", (S, S), (188, 143, 118))
 px = base.load()
-noise = Image.effect_noise((S, S), 26).convert("L")
+noise = Image.effect_noise((S, S), 40).convert("L")
 n = noise.load()
 for y in range(S):
     for x in range(S):
-        d = (n[x, y] - 128) // 5
+        d = (n[x, y] - 128) // 3
         r, g, b = px[x, y]
         px[x, y] = (max(0, min(255, r + d)), max(0, min(255, g + d)), max(0, min(255, b + d)))
 base = base.filter(ImageFilter.GaussianBlur(0.6))
@@ -25,7 +25,8 @@ def mask_for(polys, blur=2.0):
     return m.filter(ImageFilter.GaussianBlur(blur)) if blur else m
 
 def fill(base, polys, color, blur=2.0, strength=1.0):
-    m = mask_for(polys, blur)
+    m = mask_for(polys, 0)
+    m = m.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(blur))
     if strength != 1.0:
         m = m.point(lambda v: int(v * strength))
     layer = Image.new("RGB", (S, S), color)
@@ -38,11 +39,11 @@ def shade(base, polys, factor, blur=3.0):
 
 base = shade(base, regions.get("socket", []), 0.90, 9.0)
 base = shade(base, regions.get("moutharea", []), 0.97, 8.0)
-base = fill(base, regions.get("hair", []), (52, 34, 24), 13.0)
+base = fill(base, regions.get("hair", []), (52, 34, 24), 24.0)
 base = fill(base, regions.get("crease", []), (156, 114, 96), 4.0)
-base = fill(base, regions.get("brow", []), (46, 30, 21), 6.0, 0.92)
+base = fill(base, regions.get("brow", []), (48, 32, 22), 6.0, 0.86)
 base = fill(base, regions.get("lash", []), (38, 25, 17), 4.0, 0.95)
-base = fill(base, regions.get("lips", []), (168, 96, 88), 4.0, 0.95)
+base = fill(base, regions.get("lips", []), (166, 96, 90), 3.0, 0.82)
 # lip seam: darken the middle band of the lip island
 lipm = mask_for(regions.get("lips", []), 1.5)
 bbox = lipm.getbbox()

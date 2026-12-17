@@ -35,15 +35,15 @@ for p in me.polygons:
     if c.z > HAIRLINE or (c.y > 0.015 and c.z > EYE_Z + 0.45 * HD):
         reg = "hair"
     elif n.y < -0.10:
-        if EYE_X * 0.35 < dxa < EYE_X * 2.0 and (EYE_Z + 0.070*HD) < c.z < (EYE_Z + 0.115*HD):
+        if EYE_X * 0.30 < dxa < EYE_X * 1.9 and (EYE_Z + 0.090*HD) < c.z < (EYE_Z + 0.130*HD):
             reg = "brow"
-        elif EYE_X * 0.35 < dxa < EYE_X * 2.0 and (EYE_Z + 0.040*HD) < c.z < (EYE_Z + 0.062*HD):
+        elif EYE_X * 0.30 < dxa < EYE_X * 1.9 and (EYE_Z + 0.060*HD) < c.z < (EYE_Z + 0.080*HD):
             reg = "crease"
-        elif EYE_X * 0.35 < dxa < EYE_X * 2.0 and (EYE_Z + 0.012*HD) < c.z < (EYE_Z + 0.034*HD):
+        elif EYE_X * 0.30 < dxa < EYE_X * 1.9 and (EYE_Z + 0.038*HD) < c.z < (EYE_Z + 0.055*HD):
             reg = "lash"
         elif abs(c.z - MOUTH_Z) < 0.036*HD and dxa < 0.115*HD:
             reg = "lips"
-        elif 0.9*R_EYE < math.hypot(dxa - EYE_X, c.z - EYE_Z) < 2.0*R_EYE:
+        elif 0.9*R_EYE < math.hypot(dxa - EYE_X, c.z - EYE_Z) < 2.2*R_EYE:
             reg = "socket"
         elif abs(c.z - MOUTH_Z) < 0.10*HD and dxa < 0.30*HD:
             reg = "moutharea"

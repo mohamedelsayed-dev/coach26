@@ -18,7 +18,7 @@ def mat(name, color, rough):
     b.inputs["Roughness"].default_value = rough
     return m
 
-M_SKIN  = mat("Skin",   (0.62, 0.42, 0.32), 0.62)
+M_SKIN  = mat("Skin",   (0.64, 0.44, 0.34), 0.70)
 M_SHIRT = mat("Shirt",  (0.62, 0.05, 0.08), 0.85)
 M_SHORT = mat("Shorts", (0.92, 0.92, 0.90), 0.85)
 M_SOCK  = mat("Socks",  (0.62, 0.05, 0.08), 0.82)
@@ -27,7 +27,7 @@ M_LIPS  = mat("Lips",   (0.40, 0.16, 0.14), 0.68)
 M_BROW  = mat("Brow",   (0.07, 0.045, 0.03), 0.62)
 M_LASH  = mat("Lash",   (0.045, 0.03, 0.02), 0.60)
 M_HAIR  = mat("Hair",   (0.055, 0.035, 0.025), 0.60)
-M_SCL   = mat("Sclera", (0.95, 0.94, 0.92), 0.35)
+M_SCL   = mat("Sclera", (0.97, 0.96, 0.95), 0.40)
 M_IRIS  = mat("Iris",   (0.10, 0.07, 0.05), 0.32)
 M_PUP   = mat("Pupil",  (0.02, 0.02, 0.02), 0.20)
 M_CREASE= mat("Crease", (0.47, 0.29, 0.21), 0.60)
@@ -145,7 +145,7 @@ for p in me.polygons:
     c = Vector((0, 0, 0))
     for vi in p.vertices: c += me.vertices[vi].co
     c /= len(p.vertices)
-    if p.material_index in (MI["Shirt"], MI["Shorts"]) and c.z > 1.375 and abs(c.x) < 0.088 and c.y < 0.105:
+    if p.material_index in (MI["Shirt"], MI["Shorts"]) and c.z > 1.40 and ((c.x * c.x + (c.y + 0.02) * (c.y + 0.02)) ** 0.5) < 0.062:
         p.material_index = MI["Skin"]; neck += 1
 print("NECK_FIX", neck)
 
@@ -160,8 +160,11 @@ parts = []
 for c in (cL, cR):
     fwd = Vector((0, -1, 0))
     parts.append(add_sphere("Sclera", M_SCL, c + Vector((0, r_eye * 0.02, 0.0015)), r_eye * 1.12))
-    parts.append(add_sphere("Iris", M_IRIS, c + Vector((0, r_eye * 0.02, 0.0015)) + fwd * (r_eye * 0.70), r_eye * 0.60, 20, 12))
-    parts.append(add_sphere("Pupil", M_PUP, c + Vector((0, r_eye * 0.02, 0.0015)) + fwd * (r_eye * 0.86), r_eye * 0.26, 14, 10))
+    iris = add_sphere("Iris", M_IRIS, c + Vector((0, r_eye * 0.02, 0.0015)) + fwd * (r_eye * 1.02), r_eye * 0.62, 24, 14)
+    iris.scale = (1.0, 0.16, 1.0)
+    pup = add_sphere("Pupil", M_PUP, c + Vector((0, r_eye * 0.02, 0.0015)) + fwd * (r_eye * 1.10), r_eye * 0.30, 18, 12)
+    pup.scale = (1.0, 0.16, 1.0)
+    parts.append(iris); parts.append(pup)
 for o in parts:
     bpy.context.view_layer.objects.active = o; o.select_set(True)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
@@ -259,5 +262,5 @@ sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.device='CPU'
 sc.render.resolution_x=640; sc.render.resolution_y=640
 sc.world = bpy.data.worlds.new("W"); sc.world.use_nodes=True
 sc.world.node_tree.nodes["Background"].inputs[0].default_value=(0.09,0.11,0.15,1)
-sc.render.filepath = "/downloads/face_v16.png"; bpy.ops.render.render(write_still=True)
+sc.render.filepath = "/downloads/face_v20.png"; bpy.ops.render.render(write_still=True)
 print("DONE")
