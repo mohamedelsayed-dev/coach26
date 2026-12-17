@@ -418,8 +418,8 @@ void ARLPitch::BeginPlay()
 	{
 		GrassA = UMaterialInstanceDynamic::Create(GrassBase, this);
 		GrassB = UMaterialInstanceDynamic::Create(GrassBase, this);
-		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.25f, 0.35f, 0.16f));
-		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.19f, 0.28f, 0.13f));
+		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.31f, 0.39f, 0.21f));
+		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.24f, 0.32f, 0.17f));
 		ColourMats.Add(GrassA);
 		ColourMats.Add(GrassB);
 	}
