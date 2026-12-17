@@ -182,6 +182,14 @@ void ARLPitch::AddStands()
 	}
 	AddBox(FVector(HalfLength + 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
 	AddBox(FVector(-HalfLength - 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
+	for (int32 Corner = 0; Corner < 4; ++Corner)
+	{
+		const float CX = ((Corner & 1) ? 1.f : -1.f) * (HalfLength + 420.f);
+		const float CY = ((Corner & 2) ? 1.f : -1.f) * (HalfWidth + 420.f);
+		AddCyl(FVector(CX, CY, 330.f), 26.f, 660.f, FLinearColor(0.16f, 0.17f, 0.20f));
+		AddBox(FVector(CX, CY, 690.f), FVector(190.f, 70.f, 26.f), FLinearColor(0.10f, 0.11f, 0.13f), false, true);
+		AddBox(FVector(CX, CY, 706.f), FVector(170.f, 56.f, 8.f), FLinearColor(0.95f, 0.96f, 0.92f), false, true);
+	}
 	AddAdBoards();
 }
 
@@ -354,8 +362,8 @@ void ARLPitch::BeginPlay()
 	{
 		GrassA = UMaterialInstanceDynamic::Create(GrassBase, this);
 		GrassB = UMaterialInstanceDynamic::Create(GrassBase, this);
-		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.30f, 0.44f, 0.26f));
-		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.21f, 0.33f, 0.19f));
+		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.17f, 0.27f, 0.15f));
+		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.12f, 0.20f, 0.11f));
 		ColourMats.Add(GrassA);
 		ColourMats.Add(GrassB);
 	}
