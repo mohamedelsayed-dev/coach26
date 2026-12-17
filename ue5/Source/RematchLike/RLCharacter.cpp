@@ -107,8 +107,16 @@ void ARLCharacter::ApplyTeamColour()
 	const FLinearColor Kit = (Team == 0) ? FLinearColor(0.95f, 0.32f, 0.10f) : FLinearColor(0.05f, 0.50f, 0.88f);
 	const FLinearColor Shorts = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.93f, 0.95f, 0.98f);
 	const FLinearColor Sock = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.05f, 0.28f, 0.50f);
-	const FLinearColor Skin(0.82f, 0.60f, 0.44f);
-	const FLinearColor Hair(0.10f, 0.07f, 0.06f);
+	// per-player variety so ten players do not look cloned
+	const FLinearColor Skins[4] = {
+		FLinearColor(0.86f, 0.66f, 0.50f), FLinearColor(0.72f, 0.50f, 0.34f),
+		FLinearColor(0.54f, 0.36f, 0.24f), FLinearColor(0.36f, 0.23f, 0.15f) };
+	const FLinearColor Hairs[4] = {
+		FLinearColor(0.08f, 0.06f, 0.05f), FLinearColor(0.30f, 0.18f, 0.09f),
+		FLinearColor(0.62f, 0.45f, 0.20f), FLinearColor(0.85f, 0.85f, 0.88f) };
+	const int32 Seed = ShirtNumber * 7 + Team * 3;
+	const FLinearColor Skin = Skins[Seed % 4];
+	const FLinearColor Hair = Hairs[(Seed / 4) % 4];
 
 	Paint(TorsoMesh, Kit);
 	Paint(ChestMesh, Kit);

@@ -29,3 +29,12 @@ Instance 66458194 bills $0.341/hr, itemised as a single "Instance" line. Volume 
 - Runs in ~6 min on the 3090, peak 8.7 GB VRAM, bf16 cached weights (no int8 needed).
 - Known problem: exported GLB geometry is degenerate (152k verts, extents 1.0 x 0.625 x 1.0, volume 0.015, area 15 -> flat crumpled shell, renders as a box in UE). Export path (o_voxel to_glb with remesh) is the suspect; a remesh=False run is in flight.
 - GLB must be exported with extension_webp=False: UE refuses EXT_texture_webp and imports nothing.
+
+## MetaHuman (2026-12-17)
+The in-editor MetaHuman Creator pipeline is reachable from Python offline: MetaHumanCharacterFactoryNew creates /Game/Characters/MH_Player, try_add_object_to_edit and commit_body_state/commit_face_state work.
+Blocked at auto-rigging: request_auto_rigging starts an Epic Games OAuth device-authorisation flow ("authorization server request is still pending as the end user has yet to visit and enter the verification code"). can_build_meta_human returns false with "Character is not rigged" until that completes. MetaHuman therefore needs the users Epic account, which we do not have.
+
+## MetaHuman (2026-12-17)
+The in-editor MetaHuman Creator pipeline is reachable from Python offline: MetaHumanCharacterFactoryNew creates /Game/Characters/MH_Player, try_add_object_to_edit and commit_body_state/commit_face_state work.
+Blocked at auto-rigging: request_auto_rigging starts an Epic Games OAuth device-authorisation flow ("authorization server request is still pending as the end user has yet to visit and enter the verification code"). can_build_meta_human returns false with "Character is not rigged" until that completes. MetaHuman therefore needs an Epic account, which we do not have.
+Route taken: procedural players, now rounded (cylinder torso, sleeved arms with skin forearms, socks, boots, hair) with per-player skin and hair variety. MetaHuman stays parked unless an Epic login or an exported MetaHuman asset is handed over.
