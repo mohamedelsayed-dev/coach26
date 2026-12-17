@@ -229,7 +229,7 @@ func _stadium() -> void:
 func _pitch_overlay() -> void:
 	var pl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(PX * 2.0, PZ * 2.0)
+	pm.size = Vector2(PX * 2.0 + 26.0, PZ * 2.0 + 20.0)
 	pm.subdivide_width = 4
 	pm.subdivide_depth = 4
 	pl.mesh = pm
