@@ -102,11 +102,32 @@ void ARLPitch::AddGoal(float X, float Dir)
 	AddCyl(FVector(X, -GoalHalfWidth, GoalHeight * 0.5f), R, GoalHeight, Post);
 	AddCyl(FVector(X, GoalHalfWidth, GoalHeight * 0.5f), R, GoalHeight, Post);
 	AddBox(FVector(X, 0.f, GoalHeight), FVector(R * 2.f, GoalHalfWidth * 2.f + R * 2.f, R * 2.f), Post, false, true);
-	// net side walls
-	const FLinearColor Net(0.75f, 0.78f, 0.82f);
-	AddBox(FVector(X + Dir * 90.f, -GoalHalfWidth, GoalHeight * 0.5f), FVector(180.f, 6.f, GoalHeight), Net, false, true);
-	AddBox(FVector(X + Dir * 90.f, GoalHalfWidth, GoalHeight * 0.5f), FVector(180.f, 6.f, GoalHeight), Net, false, true);
-	AddBox(FVector(X + Dir * 180.f, 0.f, GoalHeight * 0.5f), FVector(6.f, GoalHalfWidth * 2.f, GoalHeight), Net, false, true);
+	// net built from thin bars so it reads as netting instead of a solid wall
+	const FLinearColor Net(0.88f, 0.90f, 0.93f);
+	const float NetDepth = 170.f;
+	const float NetX = X + Dir * NetDepth;
+	const float StepY = GoalHalfWidth / 6.f;
+	const float StepZ = GoalHeight / 6.f;
+	for (float Y = -GoalHalfWidth; Y <= GoalHalfWidth + 1.f; Y += StepY)
+	{
+		AddBox(FVector(NetX, Y, GoalHeight * 0.5f), FVector(2.5f, 2.5f, GoalHeight), Net, false, true);
+	}
+	for (float Z = StepZ; Z < GoalHeight; Z += StepZ)
+	{
+		AddBox(FVector(NetX, 0.f, Z), FVector(2.5f, GoalHalfWidth * 2.f, 2.5f), Net, false, true);
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const float Y = (Side == 0) ? -GoalHalfWidth : GoalHalfWidth;
+		for (float D = 0.f; D <= NetDepth; D += NetDepth / 5.f)
+		{
+			AddBox(FVector(X + Dir * D, Y, GoalHeight * 0.5f), FVector(2.5f, 2.5f, GoalHeight), Net, false, true);
+		}
+		for (float Z = StepZ; Z < GoalHeight; Z += StepZ)
+		{
+			AddBox(FVector(X + Dir * NetDepth * 0.5f, Y, Z), FVector(NetDepth, 2.5f, 2.5f), Net, false, true);
+		}
+	}
 }
 
 void ARLPitch::AddStands()
@@ -300,13 +321,21 @@ void ARLPitch::BeginPlay()
 	AddBox(FVector(0.f, 0.f, -12.f), FVector(HalfLength * 2.f + 900.f, HalfWidth * 2.f + 900.f, 24.f), GrassDark, true, true);
 
 	// mown stripes
-	const int32 StripeCount = 10;
+	const int32 StripeCount = 12;
 	const float StripeWidth = (HalfLength * 2.f) / StripeCount;
+	const FLinearColor GrassMid(0.013f, 0.099f, 0.043f);
 	for (int32 i = 0; i < StripeCount; ++i)
 	{
 		const float X = -HalfLength + StripeWidth * (i + 0.5f);
-		AddBox(FVector(X, 0.f, 0.5f), FVector(StripeWidth, HalfWidth * 2.f, 1.f), (i % 2 == 0) ? GrassLight : GrassDark, false, true);
+		AddBox(FVector(X, 0.f, 0.5f), FVector(StripeWidth, HalfWidth * 2.f, 1.f), (i % 2 == 0) ? GrassLight : GrassMid, false, true);
 	}
+
+	// apron just outside the touchlines, darker so the pitch reads as a pitch
+	const FLinearColor Apron = GrassDark * 0.7f;
+	AddBox(FVector(0.f, HalfWidth + 160.f, 0.3f), FVector(HalfLength * 2.f + 640.f, 320.f, 0.6f), Apron, false, true);
+	AddBox(FVector(0.f, -HalfWidth - 160.f, 0.3f), FVector(HalfLength * 2.f + 640.f, 320.f, 0.6f), Apron, false, true);
+	AddBox(FVector(HalfLength + 160.f, 0.f, 0.3f), FVector(320.f, HalfWidth * 2.f, 0.6f), Apron, false, true);
+	AddBox(FVector(-HalfLength - 160.f, 0.f, 0.3f), FVector(320.f, HalfWidth * 2.f, 0.6f), Apron, false, true);
 
 	// touchlines and goal lines
 	AddLine(FVector(-HalfLength, -HalfWidth, 0.f), FVector(HalfLength, -HalfWidth, 0.f), 8.f, LineCol);

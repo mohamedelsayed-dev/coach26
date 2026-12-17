@@ -24,6 +24,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ShortsMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* LegLMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* LegRMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* SockLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* SockRMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* BootLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* BootRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmLMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
