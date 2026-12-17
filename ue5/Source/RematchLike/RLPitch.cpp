@@ -168,14 +168,20 @@ void ARLPitch::AddStands()
 			const float Z = 150.f + Row * 58.f;
 			for (int32 Col = 0; Col < 30; ++Col)
 			{
-				const float Y = -HalfWidth - 210.f + Col * 145.f;
-				const int32 Pick = (Row * 7 + Col * 3 + End) % 4;
-				const float Shade = 0.75f + 0.25f * (float)((Row + Col) % 3) / 2.f;
-				FLinearColor C = CrowdColours[Pick] * Shade;
-				AddBox(FVector(FaceX, Y, Z), FVector(14.f, 96.f, 46.f), C, false, true);
+				const int32 H = Row * 131 + Col * 977 + End * 31;
+				const float JY = (float)((H % 41) - 20) * 1.6f;
+				const float JZ = (float)((H / 7 % 23) - 11) * 0.9f;
+				const float Y = -HalfWidth - 210.f + Col * 145.f + JY;
+				const int32 Pick = (H / 13) % 4;
+				const float Shade = 0.62f + 0.38f * (float)((H / 3) % 5) / 4.f;
+				const FLinearColor C = CrowdColours[Pick] * Shade;
+				const float W = 78.f + (float)((H / 11) % 22);
+				AddBox(FVector(FaceX, Y, Z + JZ), FVector(14.f, W, 44.f + (float)((H / 17) % 10)), C, false, true);
 			}
 		}
 	}
+	AddBox(FVector(HalfLength + 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
+	AddBox(FVector(-HalfLength - 268.f, 0.f, 505.f), FVector(20.f, HalfWidth * 2.f + 700.f, 26.f), FLinearColor(0.06f, 0.08f, 0.11f), false, true);
 	AddAdBoards();
 }
 
