@@ -1,0 +1,879 @@
+{
+	"folders": [
+		{
+			"name": "RematchLike",
+			"path": "."
+		},
+		{
+			"name": "UE5",
+			"path": "/root/UnrealEngine"
+		}
+	],
+	"settings": {
+		"js/ts.tsc.autoDetect": "off",
+		"npm.autoDetect": "off",
+		"terminal.integrated.env.linux": {
+			"PATH": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64:${env:PATH}",
+			"DOTNET_ROOT": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64",
+			"DOTNET_HOST_PATH": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64/dotnet",
+			"DOTNET_MULTILEVEL_LOOKUP": "0",
+			"DOTNET_ROLL_FORWARD": "LatestMajor"
+		}
+	},
+	"extensions": {
+		"recommendations": [
+			"ms-vscode.cpptools",
+			"ms-dotnettools.csharp"
+		]
+	},
+	"tasks": {
+		"version": "2.0.0",
+		"tasks": [
+			{
+				"label": "RematchLike Linux Debug Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Debug Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike Linux Debug Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Debug Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux DebugGame Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux DebugGame Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike Linux DebugGame Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux DebugGame Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Development Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Development Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike Linux Development Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Development Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Test Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Test Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike Linux Test Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Test Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Shipping Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Shipping Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike Linux Shipping Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike Linux Shipping Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"Linux",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Debug Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Debug Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike LinuxArm64 Debug Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Debug Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 DebugGame Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 DebugGame Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike LinuxArm64 DebugGame Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 DebugGame Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Development Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Development Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike LinuxArm64 Development Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Development Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Test Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Test Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike LinuxArm64 Test Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Test Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Test",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Shipping Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Shipping Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLike LinuxArm64 Shipping Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLike LinuxArm64 Shipping Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLike",
+					"LinuxArm64",
+					"Shipping",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Debug Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Debug Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLikeEditor Linux Debug Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Debug Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Debug",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux DebugGame Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux DebugGame Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLikeEditor Linux DebugGame Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux DebugGame Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"DebugGame",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Development Build",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Development Rebuild",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex"
+				],
+				"problemMatcher": "$msCompile",
+				"dependsOn": [
+					"RematchLikeEditor Linux Development Clean"
+				],
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			},
+			{
+				"label": "RematchLikeEditor Linux Development Clean",
+				"group": "build",
+				"command": "Engine/Build/BatchFiles/Linux/Build.sh",
+				"args": [
+					"RematchLikeEditor",
+					"Linux",
+					"Development",
+					"/root/rematch/RematchLike.uproject",
+					"-waitmutex",
+					"-clean"
+				],
+				"problemMatcher": "$msCompile",
+				"type": "shell",
+				"options": {
+					"cwd": "/root/UnrealEngine"
+				}
+			}
+		]
+	},
+	"launch": {
+		"version": "0.2.0",
+		"configurations": [
+			{
+				"name": "Launch RematchLike (Debug)",
+				"request": "launch",
+				"program": "/root/rematch/Binaries/Linux/UnrealGame-Linux-Debug",
+				"preLaunchTask": "RematchLike Linux Debug Build",
+				"args": [
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLike (DebugGame)",
+				"request": "launch",
+				"program": "/root/rematch/Binaries/Linux/UnrealGame-Linux-DebugGame",
+				"preLaunchTask": "RematchLike Linux DebugGame Build",
+				"args": [
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLike (Development)",
+				"request": "launch",
+				"program": "/root/rematch/Binaries/Linux/UnrealGame",
+				"preLaunchTask": "RematchLike Linux Development Build",
+				"args": [
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLike (Test)",
+				"request": "launch",
+				"program": "/root/rematch/Binaries/Linux/UnrealGame-Linux-Test",
+				"preLaunchTask": "RematchLike Linux Test Build",
+				"args": [
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLike (Shipping)",
+				"request": "launch",
+				"program": "/root/rematch/Binaries/Linux/UnrealGame-Linux-Shipping",
+				"preLaunchTask": "RematchLike Linux Shipping Build",
+				"args": [
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLikeEditor (Debug)",
+				"request": "launch",
+				"program": "/root/UnrealEngine/Engine/Binaries/Linux/UnrealEditor-Linux-Debug",
+				"preLaunchTask": "RematchLikeEditor Linux Debug Build",
+				"args": [
+					"/root/rematch/RematchLike.uproject"
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLikeEditor (DebugGame)",
+				"request": "launch",
+				"program": "/root/UnrealEngine/Engine/Binaries/Linux/UnrealEditor-Linux-DebugGame",
+				"preLaunchTask": "RematchLikeEditor Linux DebugGame Build",
+				"args": [
+					"/root/rematch/RematchLike.uproject"
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Launch RematchLikeEditor (Development)",
+				"request": "launch",
+				"program": "/root/UnrealEngine/Engine/Binaries/Linux/UnrealEditor",
+				"preLaunchTask": "RematchLikeEditor Linux Development Build",
+				"args": [
+					"/root/rematch/RematchLike.uproject"
+				],
+				"cwd": "/root/UnrealEngine",
+				"type": "cppdbg",
+				"visualizerFile": "/root/UnrealEngine/Engine/Extras/VisualStudioDebugging/Unreal.natvis",
+				"showDisplayString": true
+			},
+			{
+				"name": "Generate Project Files",
+				"type": "coreclr",
+				"request": "launch",
+				"preLaunchTask": "UnrealBuildTool Linux Development Build",
+				"program": "/root/UnrealEngine/Engine/Build/BatchFiles/RunUBT.sh",
+				"args": [
+					"-projectfiles",
+					"-vscode",
+					"-project=/root/rematch/RematchLike.uproject",
+					"-game",
+					"-engine",
+					"-dotnet"
+				],
+				"env": {
+					"PATH": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64:${env:PATH}",
+					"DOTNET_ROOT": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64",
+					"DOTNET_HOST_PATH": "/root/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64/dotnet",
+					"DOTNET_MULTILEVEL_LOOKUP": "0",
+					"DOTNET_ROLL_FORWARD": "LatestMajor"
+				},
+				"console": "internalConsole",
+				"internalConsoleOptions": "openOnSessionStart",
+				"stopAtEntry": false,
+				"cwd": "/root/UnrealEngine"
+			}
+		]
+	}
+}

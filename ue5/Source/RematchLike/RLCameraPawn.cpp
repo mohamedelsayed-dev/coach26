@@ -1,0 +1,57 @@
+#include "RLCameraPawn.h"
+#include "RLGameMode.h"
+#include "RLBall.h"
+#include "RLCharacter.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SceneComponent.h"
+#include "Kismet/GameplayStatics.h"
+
+ARLCameraPawn::ARLCameraPawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(Root);
+	Camera->SetRelativeLocation(FVector(-FollowDistance, 0.f, 0.f));
+	Camera->SetRelativeRotation(FRotator(PitchDegrees, YawOffsetDegrees, 0.f));
+	Camera->SetFieldOfView(FovDegrees);
+	Camera->bUsePawnControlRotation = false;
+
+	AutoPossessAI = EAutoPossessAI::Disabled;
+}
+
+void ARLCameraPawn::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	ARLGameMode* GM = Cast<ARLGameMode>(UGameplayStatics::GetGameMode(this));
+	if (!GM) { return; }
+
+	FVector Focus = FVector::ZeroVector;
+	if (GM->UserPlayer)
+	{
+		Focus = GM->UserPlayer->GetActorLocation();
+	}
+	else if (GM->Ball)
+	{
+		Focus = GM->Ball->GetActorLocation();
+	}
+	else
+	{
+		return;
+	}
+
+	const FVector Desired(Focus.X - FollowDistance, Focus.Y, FollowHeight);
+	FVector Current = GetActorLocation();
+	if (Current.IsNearlyZero()) { Current = Desired; }
+	SetActorLocation(FMath::VInterpTo(Current, Desired, DeltaSeconds, FollowSpeed));
+
+	if (Camera)
+	{
+		Camera->SetRelativeLocation(FVector::ZeroVector);
+		Camera->SetRelativeRotation(FRotator(PitchDegrees, YawOffsetDegrees, 0.f));
+		Camera->SetFieldOfView(FovDegrees);
+	}
+}

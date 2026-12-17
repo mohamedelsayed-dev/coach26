@@ -1,0 +1,58 @@
+[
+	{
+		"file": "/root/rematch/Source/RematchLike/RLBall.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RLCameraPawn.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RLCharacter.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RLGameMode.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RLHUD.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RLPitch.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	},
+	{
+		"file": "/root/rematch/Source/RematchLike/RematchLike.cpp",
+		"arguments": [
+			"/root/UnrealEngine/Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/clang++",
+			"@/root/rematch/.vscode/compileCommands_RematchLike/RematchLike.0.rsp"
+		],
+		"directory": "/root/UnrealEngine/Engine/Source"
+	}
+]

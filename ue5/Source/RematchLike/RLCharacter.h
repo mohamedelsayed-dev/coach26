@@ -1,0 +1,37 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "RLCharacter.generated.h"
+
+UCLASS()
+class ARLCharacter : public ACharacter
+{
+	GENERATED_BODY()
+public:
+	ARLCharacter();
+	virtual void Tick(float DeltaSeconds) override;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Team = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 ShirtNumber = 10;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector HomePosition = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly) float Stamina = 1.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USceneComponent* LegLPivot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USceneComponent* LegRPivot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USceneComponent* ArmLPivot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USceneComponent* ArmRPivot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* TorsoMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ShortsMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* LegLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* LegRMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmLMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HairMesh;
+
+	void ApplyTeamColour();
+
+private:
+	float StridePhase = 0.f;
+	float KickCooldown = 0.f;
+};
