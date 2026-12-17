@@ -1,4 +1,7 @@
 #include "RLCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "RLGameMode.h"
 #include "RLBall.h"
 #include "RLPitch.h"
@@ -81,6 +84,15 @@ ARLCharacter::ARLCharacter()
 	HeadMesh = MakePart(this, Cap, TEXT("Head"), Sphere, FVector(0.f, 0.f, 65.f), FVector(24.f, 24.f, 27.f));
 	HairMesh = MakePart(this, Cap, TEXT("Hair"), Sphere, FVector(0.f, 0.f, 70.f), FVector(24.5f, 24.5f, 17.f));
 
+	// rigged mannequin body from the engine template, used instead of the primitives when it loads
+	SkeletalBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("SkeletalBody"));
+	SkeletalBody->SetupAttachment(Cap);
+	SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+	SkeletalBody->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	SkeletalBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SkeletalBody->SetCastShadow(true);
+	SkeletalBody->SetVisibility(false);
+
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 640.f, 0.f);
@@ -89,6 +101,27 @@ ARLCharacter::ARLCharacter()
 
 	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+}
+
+void ARLCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!SkeletalBody) { return; }
+	USkeletalMesh* SkelMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
+	if (!SkelMesh) { return; }
+	SkeletalBody->SetSkeletalMesh(SkelMesh);
+	AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
+	AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
+	AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
+	SkeletalBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	if (AnimIdle) { SkeletalBody->PlayAnimation(AnimIdle, true); CurrentAnim = AnimIdle; }
+	SkeletalBody->SetVisibility(true);
+	ApplyTeamColour();
+	for (UStaticMeshComponent* Part : { TorsoMesh, ChestMesh, HipsMesh, NeckMesh, HeadMesh, HairMesh, ShortsMesh,
+		LegLMesh, LegRMesh, SockLMesh, SockRMesh, BootLMesh, BootRMesh, ArmLMesh, ArmRMesh, ForearmLMesh, ForearmRMesh, HandLMesh, HandRMesh })
+	{
+		if (Part) { Part->SetVisibility(false); }
+	}
 }
 
 void ARLCharacter::ApplyTeamColour()
@@ -134,6 +167,16 @@ void ARLCharacter::ApplyTeamColour()
 	Paint(ForearmRMesh, Skin);
 	Paint(HandLMesh, Skin);
 	Paint(HandRMesh, Skin);
+	if (SkeletalBody)
+	{
+		UMaterialInstanceDynamic* KitMid = UMaterialInstanceDynamic::Create(Base, this);
+		KitMid->SetVectorParameterValue(TEXT("Color"), Kit);
+		const int32 NumSlots = SkeletalBody->GetNumMaterials();
+		for (int32 Slot = 0; Slot < FMath::Max(1, NumSlots); ++Slot)
+		{
+			SkeletalBody->SetMaterial(Slot, KitMid);
+		}
+	}
 	Paint(NeckMesh, Skin);
 	Paint(HeadMesh, Skin);
 	Paint(HairMesh, Hair);
@@ -144,6 +187,17 @@ void ARLCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	const float Speed = GetVelocity().Size2D();
+
+	if (SkeletalBody && SkeletalBody->IsVisible())
+	{
+		UAnimSequence* Want = (Speed < 20.f) ? AnimIdle : (Speed < 320.f ? AnimWalk : AnimRun);
+		if (Want && Want != CurrentAnim)
+		{
+			SkeletalBody->PlayAnimation(Want, true);
+			CurrentAnim = Want;
+		}
+	}
+
 	StridePhase += DeltaSeconds * (2.0f + Speed / 90.f) * (Speed > 20.f ? 1.f : 0.f);
 	const float Swing = (Speed > 20.f) ? FMath::Sin(StridePhase) * FMath::Clamp(Speed / 700.f, 0.f, 1.f) * 42.f : 0.f;
 

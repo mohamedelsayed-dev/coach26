@@ -10,6 +10,7 @@ class ARLCharacter : public ACharacter
 public:
 	ARLCharacter();
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Team = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 ShirtNumber = 10;
@@ -32,6 +33,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HairMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USkeletalMeshComponent* SkeletalBody;
+	UPROPERTY() UAnimSequence* AnimIdle = nullptr;
+	UPROPERTY() UAnimSequence* AnimWalk = nullptr;
+	UPROPERTY() UAnimSequence* AnimRun = nullptr;
+	UPROPERTY() UAnimSequence* CurrentAnim = nullptr;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ChestMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HipsMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* NeckMesh;
