@@ -154,6 +154,7 @@ void ARLCharacter::BeginPlay()
 		if (Part) { Part->SetVisibility(false); }
 	}
 	// the rigged body keeps its own material, so the kit colour is carried by a torso and shorts shell
+	if (bMhBody) { BuildKit(); }
 	if (bMhBody)
 	{
 		if (TorsoMesh) { TorsoMesh->SetVisibility(false); }
@@ -177,9 +178,65 @@ void ARLCharacter::AnimateMhBody(float DeltaSeconds, float Speed)
 	// placeholder: the MetaHuman body needs a retargeted animation set before it can replace the mannequin
 }
 
+void ARLCharacter::BuildKit()
+{
+	if (!SkeletalBody || !bMhBody) { return; }
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UMaterialInterface* KitBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+	if (!Cube || !KitBase) { return; }
+
+	const FLinearColor Kit = (Team == 0) ? FLinearColor(0.95f, 0.30f, 0.08f) : FLinearColor(0.04f, 0.48f, 0.92f);
+	const FLinearColor ShortsCol = (Team == 0) ? FLinearColor(0.07f, 0.07f, 0.10f) : FLinearColor(0.94f, 0.95f, 0.98f);
+	const FLinearColor SockCol = (Team == 0) ? FLinearColor(0.07f, 0.07f, 0.10f) : FLinearColor(0.04f, 0.30f, 0.60f);
+	const FLinearColor BootCol(0.04f, 0.04f, 0.05f);
+
+	for (UStaticMeshComponent* Old : KitParts) { if (Old) { Old->DestroyComponent(); } }
+	KitParts.Reset();
+
+	auto Add = [&](const TCHAR* BoneList, const FVector& Rel, const FVector& Size, const FLinearColor& Colour, const TCHAR* Name, bool bRound = false)
+	{
+		FName Bone = NAME_None;
+		TArray<FString> Parts;
+		FString(BoneList).ParseIntoArray(Parts, TEXT(","), true);
+		for (const FString& P : Parts)
+		{
+			const FName N(*P.TrimStartAndEnd());
+			if (SkeletalBody->GetBoneIndex(N) != INDEX_NONE) { Bone = N; break; }
+		}
+		if (Bone == NAME_None) { UE_LOG(LogTemp, Warning, TEXT("KIT no bone for %s"), Name); return; }
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(bRound && Cyl ? Cyl : Cube);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(true);
+		C->RegisterComponent();
+		C->AttachToComponent(SkeletalBody, FAttachmentTransformRules::KeepRelativeTransform, Bone);
+		C->SetRelativeLocation(Rel);
+		C->SetRelativeScale3D(Size / 100.f);
+		if (bRound) { C->SetRelativeRotation(FRotator(90.f, 0.f, 0.f)); }
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(KitBase, this);
+		Mid->SetVectorParameterValue(TEXT("Color"), Colour);
+		C->SetMaterial(0, Mid);
+		KitParts.Add(C);
+		UE_LOG(LogTemp, Warning, TEXT("KIT team=%d %s bone=%s"), Team, Name, *Bone.ToString());
+	};
+
+	Add(TEXT("spine_03,spine_02,spine_01,spine"), FVector(-12.f, 0.f, 0.f), FVector(32.f, 28.f, 36.f), Kit, TEXT("shirt"), true);
+	Add(TEXT("upperarm_l,leftarm"), FVector(-6.f, 0.f, 0.f), FVector(18.f, 18.f, 26.f), Kit, TEXT("sleeveL"), true);
+	Add(TEXT("upperarm_r,rightarm"), FVector(-6.f, 0.f, 0.f), FVector(18.f, 18.f, 26.f), Kit, TEXT("sleeveR"), true);
+	Add(TEXT("pelvis,hips"), FVector(0.f, 0.f, 0.f), FVector(38.f, 32.f, 30.f), ShortsCol, TEXT("shorts"), true);
+	Add(TEXT("thigh_l,upperleg_l,leftupleg"), FVector(-16.f, 0.f, 0.f), FVector(26.f, 18.f, 18.f), ShortsCol, TEXT("thighL"));
+	Add(TEXT("thigh_r,upperleg_r,rightupleg"), FVector(-16.f, 0.f, 0.f), FVector(26.f, 18.f, 18.f), ShortsCol, TEXT("thighR"));
+	Add(TEXT("calf_l,lowerleg_l,leftleg"), FVector(-20.f, 0.f, 0.f), FVector(24.f, 13.f, 13.f), SockCol, TEXT("sockL"));
+	Add(TEXT("calf_r,lowerleg_r,rightleg"), FVector(-20.f, 0.f, 0.f), FVector(24.f, 13.f, 13.f), SockCol, TEXT("sockR"));
+	Add(TEXT("foot_l,leftfoot"), FVector(0.f, 0.f, -3.f), FVector(24.f, 11.f, 9.f), BootCol, TEXT("bootL"));
+	Add(TEXT("foot_r,rightfoot"), FVector(0.f, 0.f, -3.f), FVector(24.f, 11.f, 9.f), BootCol, TEXT("bootR"));
+}
+
 void ARLCharacter::ApplyTeamColour()
 {
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+	if (!Base) { Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")); }
 	if (!Base) { return; }
 
 	auto Paint = [Base, this](UStaticMeshComponent* Comp, const FLinearColor& Colour)
@@ -233,8 +290,9 @@ void ARLCharacter::ApplyTeamColour()
 			Overrides.Add(Slot == 0 ? (UMaterialInterface*)KitMid : (UMaterialInterface*)SkinMid);
 		}
 		SkeletalBody->OverrideMaterials = Overrides;
-		SkeletalBody->SetMaterial(0, KitMid);
+		for (int32 Slot = 0; Slot < NumSlots; ++Slot) { SkeletalBody->SetMaterial(Slot, KitMid); }
 		SkeletalBody->MarkRenderStateDirty();
+		UE_LOG(LogTemp, Warning, TEXT("KIT slot0 applied, slots=%d"), NumSlots);
 	}
 	Paint(NeckMesh, Skin);
 	Paint(HeadMesh, Skin);
@@ -257,6 +315,7 @@ void ARLCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	if (bMhBody) { AnimateMhBody(DeltaSeconds, Speed); }
+	if (bMhBody && Team != LastKitTeam) { LastKitTeam = Team; BuildKit(); }
 
 	StridePhase += DeltaSeconds * (2.0f + Speed / 90.f) * (Speed > 20.f ? 1.f : 0.f);
 	const float Swing = (Speed > 20.f) ? FMath::Sin(StridePhase) * FMath::Clamp(Speed / 700.f, 0.f, 1.f) * 42.f : 0.f;

@@ -49,12 +49,15 @@ public:
 
 	void ApplyTeamColour();
 	void AnimateMhBody(float DeltaSeconds, float Speed);
+	void BuildKit();
 
 	UPROPERTY() bool bMhBody = false;
 
 private:
 	TArray<FName> SwingBones;
 	TArray<FRotator> SwingBase;
+	int32 LastKitTeam = -1;
+	UPROPERTY() TArray<UStaticMeshComponent*> KitParts;
 	float MhPhase = 0.f;
 	float StridePhase = 0.f;
 	float KickCooldown = 0.f;
