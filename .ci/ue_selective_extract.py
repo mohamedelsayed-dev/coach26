@@ -59,6 +59,29 @@ def main():
     except Exception as e:
         print(f"cannot read archive: {e}"); return 4
     prefixes = ALWAYS + ANDROID_EXTRA + plugin_dirs(zf)
+    # A platform extension plugin (Engine/Platforms/<P>/Plugins/.../<Name>_<Platform>.uplugin)
+    # is useless without its parent plugin, and the parent is often not enabled by
+    # default, so it would be filtered out above. Resolve every platform extension's
+    # parent by name and pull its directory in as well.
+    ext_parents = []
+    for info in zf.infolist():
+        fn = info.filename
+        if not (fn.startswith("Engine/Platforms/") and fn.endswith(".uplugin")):
+            continue
+        base = fn.rsplit("/", 1)[-1][:-len(".uplugin")]
+        parent = base.rsplit("_", 1)[0]
+        if parent and parent not in ext_parents:
+            ext_parents.append(parent)
+    for parent in ext_parents:
+        want = "/" + parent + ".uplugin"
+        for info in zf.infolist():
+            if info.filename.endswith(want):
+                d = info.filename.rsplit("/", 1)[0] + "/"
+                if d not in prefixes:
+                    prefixes.append(d)
+                break
+    if ext_parents:
+        print(f"platform extension parents resolved: {len(ext_parents)}")
     picked = [i for i in zf.infolist()
               if not i.filename.endswith("/") and any(i.filename.startswith(p) for p in prefixes)]
     total = sum(i.file_size for i in picked)
