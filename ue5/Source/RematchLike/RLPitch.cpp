@@ -398,15 +398,15 @@ void ARLPitch::BeginPlay()
 {
 	Super::BeginPlay();
 
-	const FLinearColor GrassDark(0.010f, 0.082f, 0.038f);
-	const FLinearColor GrassLight(0.018f, 0.122f, 0.052f);
+	const FLinearColor GrassDark(0.022f, 0.062f, 0.036f);
+	const FLinearColor GrassLight(0.028f, 0.080f, 0.044f);
 	const FLinearColor LineCol(0.92f, 0.95f, 0.92f);
 
 	// ground slab (collides)
 	AddBox(FVector(0.f, 0.f, -12.f), FVector(HalfLength * 2.f + 900.f, HalfWidth * 2.f + 900.f, 24.f), GrassDark, true, true);
 
 	// mown stripes
-	const int32 StripeCount = 12;
+	const int32 StripeCount = 7;
 	const float StripeWidth = (HalfLength * 2.f) / StripeCount;
 	const FLinearColor GrassMid(0.013f, 0.099f, 0.043f);
 
@@ -418,8 +418,8 @@ void ARLPitch::BeginPlay()
 	{
 		GrassA = UMaterialInstanceDynamic::Create(GrassBase, this);
 		GrassB = UMaterialInstanceDynamic::Create(GrassBase, this);
-		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.31f, 0.39f, 0.21f));
-		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.24f, 0.32f, 0.17f));
+		GrassA->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.255f, 0.305f, 0.185f));
+		GrassB->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.235f, 0.285f, 0.172f));
 		ColourMats.Add(GrassA);
 		ColourMats.Add(GrassB);
 	}

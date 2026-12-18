@@ -16,10 +16,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USceneComponent* Root;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UCameraComponent* Camera;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FollowDistance = 565.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FollowHeight = 290.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchDegrees = -11.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FovDegrees = 85.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FollowDistance = 780.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FollowHeight = 430.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PitchDegrees = -17.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FovDegrees = 72.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float YawOffsetDegrees = 6.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FollowSpeed = 0.9f;
 };
