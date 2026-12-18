@@ -19,6 +19,9 @@ ALWAYS = [
     "Engine/Binaries/Linux/", "Engine/Binaries/Android/", "Engine/Platforms/Android/",
     "Engine/Binaries/DotNET/", "Engine/Binaries/ThirdParty/", "Engine/Content/",
     "Engine/Config/", "Engine/Shaders/", "Engine/Build/", "Engine/Intermediate/Build/",
+    # the editor is built from source, so the engine source and its bundled
+    # Linux toolchain (clang, dotnet sdk) have to be here too
+    "Engine/Source/", "Engine/Extras/",
 ]
 # needed by the Android packaging path even when a plugin is not on by default
 ANDROID_EXTRA = [
@@ -85,6 +88,22 @@ def main():
     el = time.time() - t0
     print(f"extracted {len(picked)} files, {written/2**30:.2f} GiB in {el/60:.1f} min "
           f"({written/2**20/max(el,1):.0f} MiB/s)")
+    # zipfile does not restore unix modes, so the scripts and binaries come out
+    # non-executable; mark them executable or every Build.sh call fails at once
+    fixed = 0
+    for root, _dirs, files in os.walk(dest):
+        rel = os.path.relpath(root, dest).replace(os.sep, "/")
+        want = (rel.startswith("Engine/Build/BatchFiles") or rel.startswith("Engine/Binaries/Linux")
+                or rel.startswith("Engine/Binaries/DotNET") or rel.startswith("Engine/Extras"))
+        for f in files:
+            if not (want or f.endswith(".sh")):
+                continue
+            fp = os.path.join(root, f)
+            try:
+                os.chmod(fp, 0o755); fixed += 1
+            except OSError:
+                pass
+    print(f"marked {fixed} files executable")
     return 0
 
 if __name__ == "__main__":
