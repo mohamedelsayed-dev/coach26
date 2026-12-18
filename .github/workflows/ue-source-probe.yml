@@ -1,0 +1,62 @@
+name: ue-source-probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ue-source-probe.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ue-source-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: instance disk check
+        run: |
+          set -uo pipefail
+          read -r total avail <<<"$(df -B1 --output=size,avail / | tail -1)"
+          echo "root total ${total} bytes, avail ${avail} bytes"
+          if [ "$total" -lt 120000000000 ]; then
+            echo "::error::small instance: root total ${total} bytes (avail ${avail}) is under 120 GB"
+            exit 1
+          fi
+          echo "large instance: proceeding"
+      - name: free disk
+        run: |
+          set -uo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo apt-get clean || true
+          df -B1 --output=avail,size,target / | tail -1
+      - name: clone 5.9.0-release shallow
+        run: |
+          set -uo pipefail
+          t0=$(date +%s)
+          git clone --depth 1 --branch 5.9.0-release https://github.com/UnrealEngine/UnrealEngine.git /home/runner/ue-src 2>&1 | tail -3
+          echo "clone seconds: $(( $(date +%s) - t0 ))"
+          git -C /home/runner/ue-src rev-parse HEAD
+          du -sb /home/runner/ue-src | awk '{printf "source bytes: %d (%.2f GiB)\n", $1, $1/1073741824}'
+          df -B1 --output=avail / | tail -1
+      - name: Setup.sh with peak disk sampling
+        run: |
+          set -uo pipefail
+          : > /tmp/df.log
+          ( while true; do df -B1 --output=avail / | tail -1 >> /tmp/df.log; sleep 10; done ) &
+          MON=$!
+          t0=$(date +%s)
+          cd /home/runner/ue-src
+          ./Setup.sh > /tmp/setup.log 2>&1
+          rc=$?
+          t1=$(date +%s)
+          kill $MON 2>/dev/null || true
+          echo "setup rc: $rc"
+          echo "setup seconds: $(( t1 - t0 ))"
+          echo "--- setup log tail ---"
+          tail -15 /tmp/setup.log || true
+          echo "--- disk ---"
+          echo "min avail during setup: $(sort -n /tmp/df.log | head -1) bytes"
+          du -sb /home/runner/ue-src | awk '{printf "tree bytes after setup: %d (%.2f GiB)\n", $1, $1/1073741824}'
+          df -B1 --output=avail,size,target / | tail -1
+          exit 0
