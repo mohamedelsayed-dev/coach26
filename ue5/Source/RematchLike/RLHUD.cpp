@@ -49,14 +49,6 @@ void ARLHUD::DrawHUD()
 	}
 	DrawText(PhaseText, PhaseColour, 33.f * SX, 66.f * SY, Small, 1.f * SY);
 
-	// stamina bar, bottom centre (spec: x 521..761, y 664..678)
-	const float BarX = 521.f * SX, BarY = 664.f * SY, BarW = 240.f * SX, BarH = 14.f * SY;
-	DrawRect(Panel, BarX - 4.f * SX, BarY - 4.f * SY, BarW + 8.f * SX, BarH + 8.f * SY);
-	DrawRect(FLinearColor(0.10f, 0.11f, 0.14f, 1.f), BarX, BarY, BarW, BarH);
-	const float Stam = FMath::Clamp(GM->GetUserStamina(), 0.f, 1.f);
-	DrawRect(FMath::Lerp(FLinearColor(0.95f, 0.30f, 0.20f, 1.f), FLinearColor(0.35f, 0.92f, 0.55f, 1.f), Stam), BarX, BarY, BarW * Stam, BarH);
-	DrawText(TEXT("SPRINT"), FLinearColor(0.9f, 0.92f, 0.95f, 0.95f), BarX, BarY - 20.f * SY, Small, 1.f * SY);
-
 	// circular arcade controls: analog stick bottom left, action buttons bottom right
 	auto FillCircle = [&](const FVector2D& C, float R, const FLinearColor& Col)
 	{
@@ -133,7 +125,8 @@ void ARLHUD::DrawHUD()
 	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);
 	const float RadarRadius = 98.f * SX;
 	// no filled panel: the reference radar is a faint glass ring, not a grey box
-	DrawRect(FLinearColor(0.04f, 0.06f, 0.09f, 0.16f), RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius, RadarRadius * 2.f, RadarRadius * 2.f);
+	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.02f, 0.03f, 0.05f, 0.55f));
+	RingCircle(RadarCentre, RadarRadius, FLinearColor(0.55f, 0.72f, 0.82f, 0.35f), 1.5f);
 	{
 		FVector2D Prev = RadarCentre + FVector2D(RadarRadius, 0.f);
 		for (int32 i = 1; i <= 32; ++i)
