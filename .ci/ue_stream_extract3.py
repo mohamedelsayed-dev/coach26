@@ -67,6 +67,9 @@ UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, 
 ELF_MAGIC = b'\x7fELF'
 SHEBANG = b'#!'
 
+# set by verify_tools so locate() knows the tree it is searching
+ROOT = ['']
+
 # Files the pipeline itself needs. ('exe' = must be executable, 'file' = present)
 REQUIRED_FILES = [
     ('Engine/Build/BatchFiles/Linux/Build.sh', 'exe'),
@@ -75,15 +78,53 @@ REQUIRED_FILES = [
     ('Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll', 'file'),
 ]
 
-# The tools UBT probes before it compiles anything. ispc is the one that killed v6.
+# The tools UBT execs before it compiles anything.
+#
+# name, exact globs, bare filenames to search for, probe args, fatal-if-absent.
+#
+# Every one of these is fatal when absent, because each is required: ispc is what
+# UBT probes first and what killed v6, the dotnet host runs UnrealBuildTool, and
+# the clang/lld pair is UE 5.9's bundled native toolchain. The globs come from the
+# real archive index (Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/
+# v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin), with a bounded
+# name search as a fallback so a future engine version is still found.
 PROBE_TOOLS = [
-    ('ispc', ['Engine/Source/ThirdParty/Intel/ISPC/bin/Linux/ispc'], ['--version']),
-    ('clang', ['Engine/Source/ThirdParty/*/clang-*/bin/clang',
-               'Engine/Extras/ThirdPartyNotUE/*/bin/clang'], ['--version']),
-    ('ld.lld', ['Engine/Source/ThirdParty/*/clang-*/bin/ld.lld'], ['--version']),
+    ('ispc', ['Engine/Source/ThirdParty/Intel/ISPC/bin/Linux/ispc'],
+     ['ispc'], ['--version'], True),
+    # UE 5.9's installed Linux build ships its own native toolchain here; read from
+    # the real archive index, not guessed. Both are fatal again now that the
+    # expected path is known: a missing compiler means a broken tree, not a
+    # different layout.
+    ('clang', ['Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/*/x86_64-unknown-linux-gnu/bin/clang',
+               'Engine/Source/ThirdParty/*/clang-*/bin/clang'],
+     ['clang'], ['--version'], True),
+    ('ld.lld', ['Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/*/x86_64-unknown-linux-gnu/bin/ld.lld',
+                'Engine/Source/ThirdParty/*/clang-*/bin/ld.lld'],
+     ['ld.lld'], ['--version'], True),
     ('dotnet', ['Engine/Binaries/ThirdParty/DotNet/*/linux-x64/dotnet',
-                'Engine/Binaries/ThirdParty/DotNet/*/dotnet'], ['--list-runtimes']),
+                'Engine/Binaries/ThirdParty/DotNet/*/dotnet'],
+     ['dotnet'], ['--list-runtimes'], True),
 ]
+
+
+def locate(patterns, names, roots, max_depth=10):
+    """First path matching a glob, else a bounded walk for a file of that name."""
+    for pat in patterns:
+        found = sorted(glob.glob(os.path.join(ROOT[0], pat)))
+        if found:
+            return found[0]
+    for root in roots:
+        base = os.path.join(ROOT[0], root)
+        if not os.path.isdir(base):
+            continue
+        depth0 = base.rstrip('/').count('/')
+        for cur, dirs, files in os.walk(base):
+            if cur.count('/') - depth0 >= max_depth:
+                dirs[:] = []
+            for fn in files:
+                if fn in names:
+                    return os.path.join(cur, fn)
+    return None
 
 
 class RangeReader(io.RawIOBase):
@@ -278,15 +319,18 @@ def verify_tools(dest, probe=True):
         else:
             emit(f'ok        {rel}  mode={oct(mode)}')
 
-    for name, patterns, args in PROBE_TOOLS:
-        found = []
-        for pat in patterns:
-            found.extend(sorted(glob.glob(os.path.join(dest, pat))))
-        if not found:
-            emit(f'MISSING   {name} (looked for {", ".join(patterns)})')
-            ok = False
+    ROOT[0] = dest
+    for name, patterns, names, args, fatal in PROBE_TOOLS:
+        path = locate(patterns, names, ['Engine/Source/ThirdParty', 'Engine/Extras',
+                                        'Engine/Binaries/ThirdParty'])
+        if not path:
+            if fatal:
+                emit(f'MISSING   {name} (looked for {", ".join(patterns)} and by name under Engine)')
+                ok = False
+            else:
+                emit(f'warn      {name} not located by name under Engine; '
+                     f'UnrealBuildTool resolves its own toolchain, so this is not fatal')
             continue
-        path = found[0]
         rel = os.path.relpath(path, dest)
         mode = stat.S_IMODE(os.stat(path).st_mode)
         if not os.access(path, os.X_OK):
