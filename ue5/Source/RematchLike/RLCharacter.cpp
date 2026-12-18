@@ -123,6 +123,39 @@ void ARLCharacter::BeginPlay()
 	}
 	if (!SkelMesh) { return; }
 	SkeletalBody->SetSkeletalMesh(SkelMesh);
+	// kit regions: shorts, socks and boots as flat-coloured pieces on the rig bones
+	if (bSoldier)
+	{
+		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		UStaticMesh* Box = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		UMaterialInterface* KitBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+		if (Cyl && Box && KitBase)
+		{
+			const FLinearColor ShortsCol = (Team == 0) ? FLinearColor(0.05f, 0.06f, 0.10f) : FLinearColor(0.92f, 0.94f, 0.98f);
+			const FLinearColor SockCol = (Team == 0) ? FLinearColor(0.93f, 0.95f, 0.98f) : FLinearColor(0.06f, 0.08f, 0.14f);
+			const FLinearColor BootCol(0.03f, 0.03f, 0.04f);
+			auto MakeRegion = [&](UStaticMesh* Mesh, const TCHAR* Bone, const TCHAR* Name, const FVector& Loc, const FVector& Scale, const FLinearColor& Colour)
+			{
+				UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, Name);
+				Part->SetStaticMesh(Mesh);
+				Part->RegisterComponent();
+				Part->AttachToComponent(SkeletalBody, FAttachmentTransformRules::KeepRelativeTransform, Bone);
+				Part->SetRelativeLocation(Loc);
+				Part->SetRelativeScale3D(Scale);
+				Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Part->SetCastShadow(false);
+				UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(KitBase, this);
+				MID->SetVectorParameterValue(TEXT("Color"), Colour);
+				Part->SetMaterial(0, MID);
+				HeadParts.Add(Part);
+			};
+			MakeRegion(Cyl, TEXT("pelvis"), TEXT("Shorts"), FVector(0.f, 0.f, -6.f), FVector(0.42f, 0.32f, 0.26f), ShortsCol);
+			MakeRegion(Cyl, TEXT("calf_l"), TEXT("SockL"), FVector(0.f, 0.f, -14.f), FVector(0.17f, 0.17f, 0.32f), SockCol);
+			MakeRegion(Cyl, TEXT("calf_r"), TEXT("SockR"), FVector(0.f, 0.f, -14.f), FVector(0.17f, 0.17f, 0.32f), SockCol);
+			MakeRegion(Box, TEXT("foot_l"), TEXT("BootL"), FVector(5.f, 0.f, -1.f), FVector(0.28f, 0.15f, 0.11f), BootCol);
+			MakeRegion(Box, TEXT("foot_r"), TEXT("BootR"), FVector(5.f, 0.f, -1.f), FVector(0.28f, 0.15f, 0.11f), BootCol);
+		}
+	}
 	// hair and eyes so the head reads as a person at broadcast distance
 	if (bSoldier)
 	{
@@ -134,8 +167,8 @@ void ARLCharacter::BeginPlay()
 			{
 				UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, Name);
 				Part->SetStaticMesh(Sphere);
-				Part->SetupAttachment(SkeletalBody, TEXT("head"));
 				Part->RegisterComponent();
+				Part->AttachToComponent(SkeletalBody, FAttachmentTransformRules::KeepRelativeTransform, TEXT("head"));
 				Part->SetRelativeLocation(Offset);
 				Part->SetRelativeScale3D(Scale);
 				Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -207,7 +240,7 @@ void ARLCharacter::BeginPlay()
 		GetComponents<UStaticMeshComponent>(Statics);
 		for (UStaticMeshComponent* Part : Statics)
 		{
-			if (Part) { Part->DestroyComponent(); }
+			if (Part && !HeadParts.Contains(Part)) { Part->DestroyComponent(); }
 		}
 	}
 	if (bMhBody)
