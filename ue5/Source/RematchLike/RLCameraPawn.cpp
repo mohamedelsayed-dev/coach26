@@ -12,6 +12,10 @@ ARLCameraPawn::ARLCameraPawn()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("facecloseup")))
+	{
+		FollowDistance = 170.f; FollowHeight = 172.f; PitchDegrees = 0.f; YawOffsetDegrees = 180.f; FovDegrees = 40.f;
+	}
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
 	Camera->SetRelativeLocation(FVector(-FollowDistance, 0.f, 0.f));

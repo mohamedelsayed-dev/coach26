@@ -67,6 +67,8 @@ ARLCharacter::ARLCharacter()
 	TorsoMesh = MakePart(this, Cap, TEXT("Torso"), Cyl, FVector(0.f, 0.f, 22.f), FVector(44.f, 33.f, 66.f));
 	ChestMesh = MakePart(this, Cap, TEXT("Chest"), Sphere, FVector(0.f, 0.f, 50.f), FVector(45.f, 33.f, 28.f));
 	NeckMesh = MakePart(this, Cap, TEXT("Neck"), Cyl, FVector(0.f, 0.f, 54.f), FVector(11.f, 11.f, 12.f));
+	// face card on the mannequin head: engine primitives are built with CreateDefaultSubobject, which is the only form that registers in a constructor
+	FaceMesh = MakePart(this, Cap, TEXT("Face"), Cube, FVector(60.f, 0.f, 82.f), FVector(4.f, 40.f, 40.f));
 
 	ArmLPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ArmLPivot"));
 	ArmLPivot->SetupAttachment(Cap);
@@ -108,6 +110,37 @@ ARLCharacter::ARLCharacter()
 void ARLCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (FaceMesh)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("FACEAT start mesh=%s reg=%d vis=%d loc=%s rel=%s scale=%s mat=%s"),
+			FaceMesh->GetStaticMesh() ? *FaceMesh->GetStaticMesh()->GetName() : TEXT("none"),
+			FaceMesh->IsRegistered() ? 1 : 0, FaceMesh->IsVisible() ? 1 : 0,
+			*FaceMesh->GetComponentLocation().ToString(), *FaceMesh->GetRelativeLocation().ToString(),
+			*FaceMesh->GetRelativeScale3D().ToString(),
+			FaceMesh->GetMaterial(0) ? *FaceMesh->GetMaterial(0)->GetName() : TEXT("none"));
+	}
+	else { UE_LOG(LogTemp, Warning, TEXT("FACEAT null")); }
+	if (FaceMesh)
+	{
+		UMaterialInterface* FaceBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_FaceTex.M_FaceTex"));
+		const TCHAR* FacePaths[6] = {
+			TEXT("/Game/Art/face_01_light_round.face_01_light_round"),
+			TEXT("/Game/Art/face_02_tan_almond.face_02_tan_almond"),
+			TEXT("/Game/Art/face_03_olive_narrow.face_03_olive_narrow"),
+			TEXT("/Game/Art/face_04_brown_wide.face_04_brown_wide"),
+			TEXT("/Game/Art/face_05_deep_upturned.face_05_deep_upturned"),
+			TEXT("/Game/Art/face_06_pale_blonde.face_06_pale_blonde") };
+		UTexture2D* FaceTex = LoadObject<UTexture2D>(nullptr, FacePaths[FMath::Abs(ShirtNumber * 5 + Team * 2) % 6]);
+		if (FaceBase)
+		{
+			UMaterialInstanceDynamic* FaceMid = UMaterialInstanceDynamic::Create(FaceBase, this);
+			if (FaceTex) { FaceMid->SetTextureParameterValue(TEXT("FaceTexture"), FaceTex); }
+			FaceMesh->SetMaterial(0, FaceMid);
+			UE_LOG(LogTemp, Warning, TEXT("FACEAT mat set base=%s tex=%s"), *FaceBase->GetName(), FaceTex ? *FaceTex->GetName() : TEXT("none"));
+		}
+		else { UE_LOG(LogTemp, Warning, TEXT("FACEAT no M_FaceTex")); }
+	}
 
 
 	if (!SkeletalBody) { return; }
@@ -195,6 +228,11 @@ void ARLCharacter::BeginPlay()
 		SkeletalBody->GetSkeletalMeshAsset() ? *SkeletalBody->GetSkeletalMeshAsset()->GetName() : TEXT("none"),
 		(int32)SkeletalBody->GetAnimationMode());
 	SkeletalBody->SetVisibility(true);
+	if (SkeletalBody->GetSkeletalMeshAsset())
+	{
+		const FBoxSphereBounds B = SkeletalBody->GetSkeletalMeshAsset()->GetBounds();
+		UE_LOG(LogTemp, Warning, TEXT("BOUNDS origin=%s extent=%s zmin=%.1f zmax=%.1f"), *B.Origin.ToString(), *B.BoxExtent.ToString(), B.Origin.Z - B.BoxExtent.Z, B.Origin.Z + B.BoxExtent.Z);
+	}
 	ApplyTeamColour();
 	for (UStaticMeshComponent* Part : { TorsoMesh, ChestMesh, HipsMesh, NeckMesh, HeadMesh, HairMesh, ShortsMesh,
 		LegLMesh, LegRMesh, SockLMesh, SockRMesh, BootLMesh, BootRMesh, ArmLMesh, ArmRMesh, ForearmLMesh, ForearmRMesh, HandLMesh, HandRMesh })
@@ -321,6 +359,17 @@ void ARLCharacter::ApplyTeamColour()
 			Rgn->SetVectorParameterValue(TEXT("Socks"), bHome ? FLinearColor(0.95f, 0.30f, 0.04f) : FLinearColor(0.04f, 0.45f, 0.90f));
 			Rgn->SetVectorParameterValue(TEXT("Boots"), FLinearColor(0.03f, 0.03f, 0.04f));
 			Rgn->SetVectorParameterValue(TEXT("Skin"), FLinearColor(0.62f, 0.42f, 0.30f));
+			{
+				const TCHAR* FP[6] = {
+					TEXT("/Game/Art/face_01_light_round.face_01_light_round"),
+					TEXT("/Game/Art/face_02_tan_almond.face_02_tan_almond"),
+					TEXT("/Game/Art/face_03_olive_narrow.face_03_olive_narrow"),
+					TEXT("/Game/Art/face_04_brown_wide.face_04_brown_wide"),
+					TEXT("/Game/Art/face_05_deep_upturned.face_05_deep_upturned"),
+					TEXT("/Game/Art/face_06_pale_blonde.face_06_pale_blonde") };
+				UTexture2D* FaceTex = LoadObject<UTexture2D>(nullptr, FP[FMath::Abs(ShirtNumber * 5 + Team * 2) % 6]);
+				if (FaceTex) { Rgn->SetTextureParameterValue(TEXT("FaceTexture"), FaceTex); UE_LOG(LogTemp, Warning, TEXT("KITREGION facetex=%s"), *FaceTex->GetName()); }
+			}
 			const int32 Slots = FMath::Max(1, SkeletalBody->GetNumMaterials());
 			for (int32 Slot = 0; Slot < Slots; ++Slot) { SkeletalBody->SetMaterial(Slot, Rgn); }
 			UE_LOG(LogTemp, Warning, TEXT("KITREGION applied slots=%d"), Slots);
@@ -413,9 +462,17 @@ void ARLCharacter::ApplyTeamColour()
 	}
 }
 
+void ARLCharacter::ForceFaceVisible()
+{
+	if (!FaceMesh) { return; }
+	FaceMesh->SetHiddenInGame(false);
+	FaceMesh->SetVisibility(true, true);
+}
+
 void ARLCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	ForceFaceVisible();
 
 	const float Speed = GetVelocity().Size2D();
 
