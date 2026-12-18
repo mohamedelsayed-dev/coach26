@@ -22,11 +22,12 @@ void ARLHUD::DrawHUD()
 	static UTexture2D* PlateOrange = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_orange.plate_orange"));
 	static UTexture2D* PlateBlue = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_blue.plate_blue"));
 	static UTexture2D* PlateCream = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_cream.plate_cream"));
-	static UTexture2D* IcoShoot = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_shoot.icon_shoot"));
-	static UTexture2D* IcoPass = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_pass.icon_pass"));
-	static UTexture2D* IcoSprint = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_sprint.icon_sprint"));
-	static UTexture2D* IcoTackle = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_tackle.icon_tackle"));
+	static UTexture2D* IcoShoot = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_shoot_fill78.icon_shoot_fill78"));
+	static UTexture2D* IcoPass = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_pass_fill78.icon_pass_fill78"));
+	static UTexture2D* IcoSprint = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_sprint_fill78.icon_sprint_fill78"));
+	static UTexture2D* IcoTackle = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_tackle_fill78.icon_tackle_fill78"));
 	static UTexture2D* ScoreBar = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/scoreboard_plain.scoreboard_plain"));
+	static UTexture2D* RadarArt = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/radar_nodots.radar_nodots"));
 
 	const FLinearColor Panel(0.03f, 0.04f, 0.07f, 0.72f);
 	const FLinearColor Warm(1.f, 0.72f, 0.30f, 1.f);
@@ -104,43 +105,36 @@ void ARLHUD::DrawHUD()
 	FillCircle(KnobC, 38.f * SX, FLinearColor(0.90f, 0.94f, 1.f, 0.92f));
 	RingCircle(KnobC, 38.f * SX, FLinearColor(1.f, 1.f, 1.f, 0.95f), 2.f);
 
-	// action buttons: supplied plates with the supplied icons on top
+	// action buttons: supplied plates with the supplied icons on top, spaced clear of each other
 	const float ShootR = 62.f * SX, PassR = 46.f * SX, SprintR = 38.f * SX, TackleR = 42.f * SX;
-	const FVector2D ShootC(1148.f * SX, 528.f * SY);
-	const FVector2D PassC(1030.f * SX, 596.f * SY);
-	const FVector2D SprintC(1152.f * SX, 638.f * SY);
-	const FVector2D TackleC(1022.f * SX, 492.f * SY);
+	const FVector2D ShootC(1122.f * SX, 516.f * SY);
+	const FVector2D PassC(1006.f * SX, 592.f * SY);
+	const FVector2D SprintC(1126.f * SX, 628.f * SY);
+	const FVector2D TackleC(990.f * SX, 466.f * SY);
 	const bool bSprinting = GM->GetUserStamina() < 0.995f;
 
-	auto DrawButton = [&](const FVector2D& C, float R, UTexture2D* Plate, UTexture2D* Ico, float Alpha)
+	auto DrawButton = [&](const FVector2D& C, float R, UTexture2D* Plate, UTexture2D* Ico, float Alpha, float IcoScale)
 	{
 		if (Plate) { DrawTexture(Plate, C.X - R, C.Y - R, R * 2.f, R * 2.f, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
 		if (Ico)
 		{
-			const float IS = R * 1.95f;
+			const float IS = R * 2.f * IcoScale;
 			DrawTexture(Ico, C.X - IS * 0.5f, C.Y - IS * 0.5f, IS, IS, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha));
 		}
 	};
-	DrawButton(ShootC, ShootR, PlateOrange, IcoShoot, 1.f);
-	DrawButton(PassC, PassR, PlateBlue, IcoPass, 1.f);
-	DrawButton(SprintC, SprintR, PlateCream, IcoSprint, bSprinting ? 1.f : 0.88f);
-	DrawButton(TackleC, TackleR, PlateBlue, IcoTackle, 1.f);
+	DrawButton(ShootC, ShootR, PlateOrange, IcoShoot, 1.f, 1.f);
+	DrawButton(PassC, PassR, PlateBlue, IcoPass, 1.f, 0.92f);
+	DrawButton(SprintC, SprintR, PlateCream, IcoSprint, bSprinting ? 1.f : 0.88f, 1.f);
+	DrawButton(TackleC, TackleR, PlateBlue, IcoTackle, 1.f, 0.92f);
 
 	// radar, top right, clear of the thumb cluster: 222 px circle centred near (1136, 577) at 1280x720
 	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);
 	const float RadarRadius = 98.f * SX;
-	// no filled panel: the reference radar is a faint glass ring, not a grey box
-	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.02f, 0.03f, 0.05f, 0.55f));
-	RingCircle(RadarCentre, RadarRadius, FLinearColor(0.55f, 0.72f, 0.82f, 0.35f), 1.5f);
+	// supplied dotless radar art; the real ten positions are drawn on top below
+	if (RadarArt)
 	{
-		FVector2D Prev = RadarCentre + FVector2D(RadarRadius, 0.f);
-		for (int32 i = 1; i <= 32; ++i)
-		{
-			const float Ang = (2.f * PI * i) / 32.f;
-			const FVector2D P = RadarCentre + FVector2D(FMath::Cos(Ang) * RadarRadius, FMath::Sin(Ang) * RadarRadius);
-			DrawLine(Prev.X, Prev.Y, P.X, P.Y, FLinearColor(0.62f, 0.80f, 0.88f, 0.30f), 1.f);
-			Prev = P;
-		}
+		DrawTexture(RadarArt, RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius,
+			RadarRadius * 2.f, RadarRadius * 2.f, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
 	}
 	for (ARLCharacter* P : GM->Players)
 	{
