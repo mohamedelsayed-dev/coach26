@@ -191,6 +191,8 @@ void ARLPitch::AddStadiumLighting()
 		Sun->GetLightComponent()->SetIntensity(6.5f);
 		Sun->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
 		Sun->GetLightComponent()->SetCastShadows(true);
+		Sun->GetLightComponent()->SetShadowBias(1.0f);
+		Sun->GetLightComponent()->SetShadowSlopeBias(2.0f);
 		Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	}
 
