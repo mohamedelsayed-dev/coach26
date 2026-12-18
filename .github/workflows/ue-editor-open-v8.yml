@@ -13,6 +13,12 @@
 # no artifact contains engine content, and no APK is produced.
 name: ue-editor-open-v8
 on:
+  # this run is driven by the push that adds this file to the ci-v8 branch:
+  # workflow_dispatch alone is not available for a workflow that is not on the
+  # default branch, and pushing to main would trigger the Godot APK build and a
+  # Pages deploy, which this work must not touch.
+  push:
+    branches: [ci-v8]
   workflow_dispatch:
     inputs:
       game_sha:
@@ -42,14 +48,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: mohamedelsayed-dev/coach26
-          ref: ${{ inputs.game_sha }}
+          ref: ${{ github.event.inputs.game_sha || '80b7a15c2116b595b09f949d425834c4cdb1431e' }}
           path: game
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: mohamedelsayed-dev/coach26
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ github.sha }}
           path: ci
           fetch-depth: 1
           persist-credentials: false
