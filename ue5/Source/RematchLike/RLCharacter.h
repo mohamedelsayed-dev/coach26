@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Components/TextRenderComponent.h"
 #include "RLCharacter.generated.h"
 
 UCLASS()
@@ -52,12 +53,14 @@ public:
 	void BuildKit();
 
 	UPROPERTY() bool bMhBody = false;
+	UPROPERTY() bool bSoldier = false;
 
 private:
 	TArray<FName> SwingBones;
 	TArray<FRotator> SwingBase;
 	int32 LastKitTeam = -1;
 	UPROPERTY() TArray<UStaticMeshComponent*> KitParts;
+	UPROPERTY() UTextRenderComponent* NumberText = nullptr;
 	float MhPhase = 0.f;
 	float StridePhase = 0.f;
 	float KickCooldown = 0.f;

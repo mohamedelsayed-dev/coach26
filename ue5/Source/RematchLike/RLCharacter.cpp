@@ -8,6 +8,7 @@
 #include "AIController.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
@@ -108,11 +109,21 @@ void ARLCharacter::BeginPlay()
 	Super::BeginPlay();
 	if (!SkeletalBody) { return; }
 	// prefer a real MetaHuman body from the engine's MetaHuman plugin content, fall back to the mannequin
+	USkeletalMesh* Soldier = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/vanguard_Mesh.vanguard_Mesh"));
 	USkeletalMesh* MhBody = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"));
-	USkeletalMesh* SkelMesh = MhBody ? MhBody : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
+	USkeletalMesh* SkelMesh = Soldier ? Soldier : (MhBody ? MhBody : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin")));
+	if (Soldier)
+	{
+		bSoldier = true;
+		SkeletalBody->SetRelativeLocation(FVector::ZeroVector);
+		SkeletalBody->SetRelativeScale3D(FVector(0.01f));
+		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierIdle.SoldierIdle"));
+		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierWalk.SoldierWalk"));
+		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierRun.SoldierRun"));
+	}
 	if (!SkelMesh) { return; }
 	SkeletalBody->SetSkeletalMesh(SkelMesh);
-	if (MhBody)
+	if (MhBody && !bSoldier)
 	{
 		SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
 		bMhBody = true;
@@ -140,12 +151,19 @@ void ARLCharacter::BeginPlay()
 	}
 	else
 	{
-		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
-		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
-		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
+		if (!bSoldier)
+		{
+			AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
+			AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
+			AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
+		}
 	}
 	SkeletalBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	if (AnimIdle) { SkeletalBody->PlayAnimation(AnimIdle, true); CurrentAnim = AnimIdle; }
+	UE_LOG(LogTemp, Warning, TEXT("ANIM soldier=%d idle=%s mesh=%s mode=%d"),
+		bSoldier ? 1 : 0, AnimIdle ? *AnimIdle->GetName() : TEXT("none"),
+		SkeletalBody->GetSkeletalMeshAsset() ? *SkeletalBody->GetSkeletalMeshAsset()->GetName() : TEXT("none"),
+		(int32)SkeletalBody->GetAnimationMode());
 	SkeletalBody->SetVisibility(true);
 	ApplyTeamColour();
 	for (UStaticMeshComponent* Part : { TorsoMesh, ChestMesh, HipsMesh, NeckMesh, HeadMesh, HairMesh, ShortsMesh,
@@ -155,6 +173,14 @@ void ARLCharacter::BeginPlay()
 	}
 	// the rigged body keeps its own material, so the kit colour is carried by a torso and shorts shell
 	if (bMhBody) { BuildKit(); }
+	if (bSoldier)
+	{
+		for (UStaticMeshComponent* Part : { TorsoMesh, ChestMesh, HipsMesh, NeckMesh, HeadMesh, HairMesh, ShortsMesh,
+			LegLMesh, LegRMesh, SockLMesh, SockRMesh, BootLMesh, BootRMesh, ArmLMesh, ArmRMesh, ForearmLMesh, ForearmRMesh, HandLMesh, HandRMesh })
+		{
+			if (Part) { Part->SetVisibility(false); }
+		}
+	}
 	if (bMhBody)
 	{
 		if (TorsoMesh) { TorsoMesh->SetVisibility(false); }
@@ -221,7 +247,7 @@ void ARLCharacter::BuildKit()
 		UE_LOG(LogTemp, Warning, TEXT("KIT team=%d %s bone=%s"), Team, Name, *Bone.ToString());
 	};
 
-	Add(TEXT("spine_03,spine_02,spine_01,spine"), FVector(-12.f, 0.f, 0.f), FVector(32.f, 28.f, 36.f), Kit, TEXT("shirt"), true);
+	Add(TEXT("spine_03,spine_02,spine_01,spine"), FVector(-14.f, 0.f, 0.f), FVector(32.f, 28.f, 32.f), Kit, TEXT("shirt"), true);
 	Add(TEXT("upperarm_l,leftarm"), FVector(-6.f, 0.f, 0.f), FVector(18.f, 18.f, 26.f), Kit, TEXT("sleeveL"), true);
 	Add(TEXT("upperarm_r,rightarm"), FVector(-6.f, 0.f, 0.f), FVector(18.f, 18.f, 26.f), Kit, TEXT("sleeveR"), true);
 	Add(TEXT("pelvis,hips"), FVector(0.f, 0.f, 0.f), FVector(38.f, 32.f, 30.f), ShortsCol, TEXT("shorts"), true);
@@ -231,6 +257,22 @@ void ARLCharacter::BuildKit()
 	Add(TEXT("calf_r,lowerleg_r,rightleg"), FVector(-20.f, 0.f, 0.f), FVector(24.f, 13.f, 13.f), SockCol, TEXT("sockR"));
 	Add(TEXT("foot_l,leftfoot"), FVector(0.f, 0.f, -3.f), FVector(24.f, 11.f, 9.f), BootCol, TEXT("bootL"));
 	Add(TEXT("foot_r,rightfoot"), FVector(0.f, 0.f, -3.f), FVector(24.f, 11.f, 9.f), BootCol, TEXT("bootR"));
+
+	// shirt number on the back
+	{
+		UTextRenderComponent* Num = NewObject<UTextRenderComponent>(this);
+		Num->SetText(FText::AsNumber(ShirtNumber));
+		Num->SetTextRenderColor(FLinearColor(0.98f, 0.98f, 0.98f).ToFColor(true));
+		Num->SetWorldSize(16.f);
+		Num->SetHorizontalAlignment(EHTA_Center);
+		Num->SetVerticalAlignment(EVRTA_TextCenter);
+		Num->RegisterComponent();
+		Num->AttachToComponent(SkeletalBody, FAttachmentTransformRules::KeepRelativeTransform, FName(TEXT("spine_03")));
+		Num->SetRelativeLocation(FVector(-2.f, -16.f, -2.f));
+		Num->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+		KitParts.Add(nullptr);
+		NumberText = Num;
+	}
 }
 
 void ARLCharacter::ApplyTeamColour()
