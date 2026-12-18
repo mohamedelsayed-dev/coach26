@@ -19,20 +19,31 @@ void ARLHUD::DrawHUD()
 	const float SY = Canvas->SizeY / 720.f;
 	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
 	UFont* Small = GEngine ? GEngine->GetSmallFont() : nullptr;
+	static UTexture2D* PlateOrange = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_orange.plate_orange"));
+	static UTexture2D* PlateBlue = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_blue.plate_blue"));
+	static UTexture2D* PlateCream = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/plate_cream.plate_cream"));
+	static UTexture2D* IcoShoot = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_shoot.icon_shoot"));
+	static UTexture2D* IcoPass = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_pass.icon_pass"));
+	static UTexture2D* IcoSprint = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_sprint.icon_sprint"));
+	static UTexture2D* IcoTackle = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_tackle.icon_tackle"));
+	static UTexture2D* ScoreBar = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/scoreboard_plain.scoreboard_plain"));
 
 	const FLinearColor Panel(0.03f, 0.04f, 0.07f, 0.72f);
 	const FLinearColor Warm(1.f, 0.72f, 0.30f, 1.f);
 	const FLinearColor Cool(0.42f, 0.86f, 0.95f, 1.f);
 
-	// scoreboard, top left (spec: x 33..234, y 33..60 at 1280x720)
-	DrawRect(Panel, 33.f * SX, 33.f * SY, 201.f * SX, 27.f * SY);
-	DrawRect(Warm, 33.f * SX, 33.f * SY, 6.f * SX, 27.f * SY);
-	DrawText(FString::Printf(TEXT("%d"), GM->HomeScore), Warm, 52.f * SX, 38.f * SY, Font, 1.05f * SY);
-	DrawText(TEXT("-"), FLinearColor(0.85f, 0.87f, 0.9f, 1.f), 78.f * SX, 38.f * SY, Font, 1.05f * SY);
-	DrawText(FString::Printf(TEXT("%d"), GM->AwayScore), Cool, 96.f * SX, 38.f * SY, Font, 1.05f * SY);
-
+	// scoreboard: supplied bar art, real score drawn on top
+	const float BX = 33.f * SX, BY = 22.f * SY;
+	const float BW = 272.f * SX, BH = BW * (213.f / 1128.f);
+	if (ScoreBar) { DrawTexture(ScoreBar, BX, BY, BW, BH, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+	DrawRect(Warm, BX + BW * 0.052f, BY + BH * 0.74f, BW * 0.118f, BH * 0.038f);
+	DrawRect(Cool, BX + BW * 0.617f, BY + BH * 0.74f, BW * 0.118f, BH * 0.038f);
+	DrawText(TEXT("CAI"), Warm, BX + BW * 0.052f, BY + BH * 0.20f, Font, 0.80f * SY);
+	DrawText(TEXT("ALX"), Cool, BX + BW * 0.617f, BY + BH * 0.20f, Font, 0.80f * SY);
+	DrawText(FString::Printf(TEXT("%d  -  %d"), GM->HomeScore, GM->AwayScore),
+		FLinearColor(0.97f, 0.97f, 0.95f, 1.f), BX + BW * 0.395f, BY + BH * 0.10f, Font, 1.30f * SY);
 	const int32 Secs = FMath::CeilToInt(GM->MatchClock);
-	DrawText(FString::Printf(TEXT("%02d:%02d"), Secs / 60, Secs % 60), FLinearColor(0.95f, 0.96f, 0.98f, 1.f), 165.f * SX, 38.f * SY, Font, 1.05f * SY);
+	DrawText(FString::Printf(TEXT("%02d:%02d"), Secs / 60, Secs % 60), FLinearColor(1.f, 0.80f, 0.18f, 1.f), BX + BW * 0.845f, BY + BH * 0.24f, Font, 0.66f * SY);
 
 	// rule / message line under the scoreboard
 	FString PhaseText = TEXT("5v5  ARCADE  CUP");
@@ -47,7 +58,7 @@ void ARLHUD::DrawHUD()
 		PhaseText = TEXT("FULL TIME");
 		PhaseColour = FLinearColor(1.f, 0.95f, 0.55f, 1.f);
 	}
-	DrawText(PhaseText, PhaseColour, 33.f * SX, 66.f * SY, Small, 1.f * SY);
+	DrawText(PhaseText, PhaseColour, BX, BY + BH + 5.f * SY, Small, 1.f * SY);
 
 	// circular arcade controls: analog stick bottom left, action buttons bottom right
 	auto FillCircle = [&](const FVector2D& C, float R, const FLinearColor& Col)
@@ -93,33 +104,27 @@ void ARLHUD::DrawHUD()
 	FillCircle(KnobC, 38.f * SX, FLinearColor(0.90f, 0.94f, 1.f, 0.92f));
 	RingCircle(KnobC, 38.f * SX, FLinearColor(1.f, 1.f, 1.f, 0.95f), 2.f);
 
-	// action buttons
-	const float ShootR = 58.f * SX, PassR = 44.f * SX, SprintR = 36.f * SX;
+	// action buttons: supplied plates with the supplied icons on top
+	const float ShootR = 62.f * SX, PassR = 46.f * SX, SprintR = 38.f * SX, TackleR = 42.f * SX;
 	const FVector2D ShootC(1148.f * SX, 528.f * SY);
 	const FVector2D PassC(1030.f * SX, 596.f * SY);
 	const FVector2D SprintC(1152.f * SX, 638.f * SY);
+	const FVector2D TackleC(1022.f * SX, 492.f * SY);
 	const bool bSprinting = GM->GetUserStamina() < 0.995f;
 
-	FillCircle(ShootC, ShootR, FLinearColor(0.95f, 0.42f, 0.16f, 0.86f));
-	RingCircle(ShootC, ShootR, FLinearColor(1.f, 0.78f, 0.55f, 0.95f), 3.f);
-	DrawLine(ShootC.X, ShootC.Y - 24.f * SY, ShootC.X - 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
-	DrawLine(ShootC.X, ShootC.Y - 24.f * SY, ShootC.X + 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
-	DrawLine(ShootC.X - 14.f * SX, ShootC.Y + 6.f * SY, ShootC.X + 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
-
-	FillCircle(PassC, PassR, FLinearColor(0.20f, 0.62f, 0.92f, 0.82f));
-	RingCircle(PassC, PassR, FLinearColor(0.66f, 0.88f, 1.f, 0.95f), 2.5f);
-	for (int32 k = 0; k < 2; ++k)
+	auto DrawButton = [&](const FVector2D& C, float R, UTexture2D* Plate, UTexture2D* Ico, float Alpha)
 	{
-		const float OX = (k == 0 ? -8.f : 8.f) * SX;
-		DrawLine(PassC.X + OX - 7.f * SX, PassC.Y - 11.f * SY, PassC.X + OX + 6.f * SX, PassC.Y, Icon, 4.f);
-		DrawLine(PassC.X + OX + 6.f * SX, PassC.Y, PassC.X + OX - 7.f * SX, PassC.Y + 11.f * SY, Icon, 4.f);
-	}
-
-	FillCircle(SprintC, SprintR, bSprinting ? FLinearColor(0.35f, 0.92f, 0.55f, 0.92f) : FLinearColor(0.16f, 0.20f, 0.26f, 0.80f));
-	RingCircle(SprintC, SprintR, bSprinting ? FLinearColor(0.75f, 1.f, 0.85f, 0.95f) : FLinearColor(0.62f, 0.70f, 0.80f, 0.85f), 2.5f);
-	DrawLine(SprintC.X + 4.f * SX, SprintC.Y - 16.f * SY, SprintC.X - 8.f * SX, SprintC.Y + 2.f * SY, Icon, 4.f);
-	DrawLine(SprintC.X - 8.f * SX, SprintC.Y + 2.f * SY, SprintC.X + 2.f * SX, SprintC.Y + 2.f * SY, Icon, 4.f);
-	DrawLine(SprintC.X + 2.f * SX, SprintC.Y + 2.f * SY, SprintC.X - 6.f * SX, SprintC.Y + 17.f * SY, Icon, 4.f);
+		if (Plate) { DrawTexture(Plate, C.X - R, C.Y - R, R * 2.f, R * 2.f, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
+		if (Ico)
+		{
+			const float IS = R * 1.95f;
+			DrawTexture(Ico, C.X - IS * 0.5f, C.Y - IS * 0.5f, IS, IS, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha));
+		}
+	};
+	DrawButton(ShootC, ShootR, PlateOrange, IcoShoot, 1.f);
+	DrawButton(PassC, PassR, PlateBlue, IcoPass, 1.f);
+	DrawButton(SprintC, SprintR, PlateCream, IcoSprint, bSprinting ? 1.f : 0.88f);
+	DrawButton(TackleC, TackleR, PlateBlue, IcoTackle, 1.f);
 
 	// radar, top right, clear of the thumb cluster: 222 px circle centred near (1136, 577) at 1280x720
 	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);

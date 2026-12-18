@@ -83,6 +83,21 @@ ARLCharacter::ARLCharacter()
 	HandRMesh = MakePart(this, ArmRPivot, TEXT("HandR"), Sphere, FVector(0.f, 0.f, -42.f), FVector(10.f, 10.f, 11.f));
 
 	HeadMesh = MakePart(this, Cap, TEXT("Head"), Sphere, FVector(0.f, 0.f, 65.f), FVector(24.f, 24.f, 27.f));
+	{
+		UStaticMesh* PlaneMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+		if (PlaneMesh)
+		{
+			FaceMesh = NewObject<UStaticMeshComponent>(this, TEXT("Face"));
+			FaceMesh->SetStaticMesh(PlaneMesh);
+			FaceMesh->SetupAttachment(RootComponent);
+			FaceMesh->SetRelativeLocation(FVector(12.5f, 0.f, 65.f));
+			FaceMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+			FaceMesh->SetRelativeScale3D(FVector(0.20f, 0.24f, 1.f));
+			FaceMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			FaceMesh->SetCastShadow(false);
+			FaceMesh->RegisterComponent();
+		}
+	}
 	HairMesh = MakePart(this, Cap, TEXT("Hair"), Sphere, FVector(0.f, 0.f, 70.f), FVector(24.5f, 24.5f, 17.f));
 
 	// rigged mannequin body from the engine template, used instead of the primitives when it loads
@@ -387,6 +402,25 @@ void ARLCharacter::ApplyTeamColour()
 	Paint(NeckMesh, Skin);
 	Paint(HeadMesh, Skin);
 	Paint(HairMesh, Hair);
+	if (FaceMesh)
+	{
+		UMaterialInterface* FaceBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_FaceTex.M_FaceTex"));
+		const TCHAR* FacePaths[6] = {
+			TEXT("/Game/Art/face_01_light_round.face_01_light_round"),
+			TEXT("/Game/Art/face_02_tan_almond.face_02_tan_almond"),
+			TEXT("/Game/Art/face_03_olive_narrow.face_03_olive_narrow"),
+			TEXT("/Game/Art/face_04_brown_wide.face_04_brown_wide"),
+			TEXT("/Game/Art/face_05_deep_upturned.face_05_deep_upturned"),
+			TEXT("/Game/Art/face_06_pale_blonde.face_06_pale_blonde") };
+		UTexture2D* FaceTex = LoadObject<UTexture2D>(nullptr, FacePaths[FMath::Abs(ShirtNumber * 5 + Team * 2) % 6]);
+		if (FaceBase)
+		{
+			UMaterialInstanceDynamic* FaceMid = UMaterialInstanceDynamic::Create(FaceBase, this);
+			if (FaceTex) { FaceMid->SetTextureParameterValue(TEXT("FaceTexture"), FaceTex); }
+			FaceMesh->SetMaterial(0, FaceMid);
+			FaceMesh->SetVisibility(true);
+		}
+	}
 }
 
 void ARLCharacter::Tick(float DeltaSeconds)

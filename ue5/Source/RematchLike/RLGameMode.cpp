@@ -1,4 +1,5 @@
 #include "RLGameMode.h"
+#include "Kismet/GameplayStatics.h"
 #include "RLBall.h"
 #include "RLCharacter.h"
 #include "RLBroadcastCharacter.h"
@@ -17,6 +18,19 @@ ARLGameMode::ARLGameMode()
 	HUDClass = ARLHUD::StaticClass();
 }
 
+
+namespace RLSfx
+{
+	static USoundBase* Load(const TCHAR* Path)
+	{
+		return LoadObject<USoundBase>(nullptr, Path);
+	}
+	static void Play(AActor* Ctx, const TCHAR* Path, float Volume = 1.f)
+	{
+		if (USoundBase* S = Load(Path)) { UGameplayStatics::PlaySound2D(Ctx, S, Volume); }
+	}
+}
+
 FVector ARLGameMode::GoalCentre(int32 Team)
 {
 	const float X = (Team == 0) ? ARLPitch::HalfLength : -ARLPitch::HalfLength;
@@ -26,6 +40,7 @@ FVector ARLGameMode::GoalCentre(int32 Team)
 void ARLGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	RLSfx::Play(this, TEXT("/Game/Audio/amb.amb"), 0.55f);
 	UWorld* World = GetWorld();
 	if (!World) { return; }
 
@@ -135,6 +150,7 @@ float ARLGameMode::GetUserStamina() const
 
 void ARLGameMode::ResetKickoff(int32 ConcedingTeam)
 {
+	RLSfx::Play(this, TEXT("/Game/Audio/whistle.whistle"), 0.8f);
 	if (!Ball) { return; }
 	Ball->ResetAt(FVector(0.f, 0.f, 40.f));
 	for (ARLCharacter* P : Players)
@@ -153,6 +169,8 @@ void ARLGameMode::ShowToast(const FString& Text, float Seconds)
 
 void ARLGameMode::ScoreGoal(int32 Team)
 {
+	RLSfx::Play(this, TEXT("/Game/Audio/roar.roar"), 1.0f);
+	RLSfx::Play(this, TEXT("/Game/Audio/net.net"), 0.9f);
 	if (Team == 0) { ++HomeScore; } else { ++AwayScore; }
 	LastScoringTeam = Team;
 	GoalFlash = 1.f;

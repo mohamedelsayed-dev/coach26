@@ -39,6 +39,29 @@ UMaterialInterface* ARLPitch::MatFor(const FLinearColor& Colour)
 	return Mid;
 }
 
+UStaticMeshComponent* ARLPitch::AddBoardBox(const FVector& Centre, const FVector& Size, int32 TexIndex)
+{
+	UStaticMeshComponent* Comp = AddBox(Centre, Size, FLinearColor(0.8f, 0.8f, 0.8f), false, true);
+	if (!Comp) { return nullptr; }
+	static UMaterialInterface* BoardBase = nullptr;
+	static UTexture2D* BoardTex[4] = { nullptr, nullptr, nullptr, nullptr };
+	if (!BoardBase)
+	{
+		BoardBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_BoardTex.M_BoardTex"));
+		BoardTex[0] = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/board_01_yellow_navy_ring.board_01_yellow_navy_ring"));
+		BoardTex[1] = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/board_02_red_cream_chevrons.board_02_red_cream_chevrons"));
+		BoardTex[2] = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/board_03_cream_navy_triangles.board_03_cream_navy_triangles"));
+		BoardTex[3] = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/board_04_navy_yellow_sunburst.board_04_navy_yellow_sunburst"));
+	}
+	if (BoardBase)
+	{
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BoardBase, this);
+		if (Mid && BoardTex[TexIndex % 4]) { Mid->SetTextureParameterValue(TEXT("BoardTexture"), BoardTex[TexIndex % 4]); }
+		Comp->SetMaterial(0, Mid);
+	}
+	return Comp;
+}
+
 UStaticMeshComponent* ARLPitch::AddBox(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bCollide, bool bVisible)
 {
 	if (!CubeMesh) { return nullptr; }
@@ -218,25 +241,54 @@ void ARLPitch::AddStadiumLighting()
 
 void ARLPitch::AddStands()
 {
-	const FLinearColor Concrete(0.15f, 0.16f, 0.19f);
-	const FLinearColor ConcreteDark(0.07f, 0.08f, 0.10f);
+	// art direction: solid concrete bowl with deep seating, roof, floodlights
+	const FLinearColor Concrete(0.72f, 0.66f, 0.55f);
+	const FLinearColor Seating(0.09f, 0.235f, 0.29f);
+	const FLinearColor Roof(0.10f, 0.11f, 0.13f);
+	const FLinearColor Steel(0.18f, 0.19f, 0.21f);
 
-	// crowd palette: mostly dark clothing with colour pops, so it reads as a crowd not a colour wall
-	static const FLinearColor Palette[10] = {
-		FLinearColor(0.035f, 0.04f, 0.06f), FLinearColor(0.08f, 0.09f, 0.13f),
-		FLinearColor(0.17f, 0.18f, 0.21f), FLinearColor(0.50f, 0.50f, 0.49f),
-		FLinearColor(0.40f, 0.09f, 0.11f), FLinearColor(0.50f, 0.24f, 0.09f),
-		FLinearColor(0.09f, 0.22f, 0.26f), FLinearColor(0.42f, 0.37f, 0.13f),
-		FLinearColor(0.20f, 0.16f, 0.30f), FLinearColor(0.26f, 0.27f, 0.29f) };
-	for (int32 i = 0; i < 10; ++i) { MakeCrowdGroup(Palette[i]); }
-	CrowdHeadGroup = MakeCrowdGroup(FLinearColor(0.07f, 0.06f, 0.06f));
-	if (CrowdHeadGroup) { CrowdGroups.Remove(CrowdHeadGroup); }
+	const int32 Rows = 40;
+	const float RowDepth = 80.f;
+	const float RowRise = 35.f;
+	const float BackOffset = 600.f;
+	const float Len = HalfLength * 2.f + 1200.f;
 
-	const int32 Tiers = 10;
-	const float TierRise = 70.f;
-	const float TierDepth = 105.f;
+	for (int32 S = 0; S < 2; ++S)
+	{
+		const float Dir = (S == 0) ? 1.f : -1.f;
+		for (int32 R = 0; R < Rows; ++R)
+		{
+			const float Y = Dir * (HalfWidth + BackOffset + R * RowDepth + RowDepth * 0.5f);
+			const float ZTop = (R + 1) * RowRise;
+			AddBox(FVector(0.f, Y, ZTop * 0.5f), FVector(Len, RowDepth, ZTop), Concrete, false, true);
+			AddBox(FVector(0.f, Y, ZTop + 7.f), FVector(Len, RowDepth * 0.66f, 14.f), Seating, false, true);
+		}
+		const float RoofY = Dir * (HalfWidth + BackOffset + (Rows - 2) * RowDepth + RowDepth);
+		AddBox(FVector(0.f, RoofY, Rows * RowRise + 140.f), FVector(Len + 240.f, RowDepth * 4.f, 24.f), Roof, false, true);
 
-	// ORDER 1: crowd from the director's spawner, each row seated on its own tread
+		static const FLinearColor AdPalette[4] = {
+			FLinearColor(0.95f, 0.30f, 0.04f), FLinearColor(0.04f, 0.45f, 0.90f),
+			FLinearColor(0.10f, 0.70f, 0.45f), FLinearColor(0.95f, 0.75f, 0.10f) };
+		const int32 Boards = 10;
+		const float BoardW = (Len * 0.92f) / Boards;
+		for (int32 B = 0; B < Boards; ++B)
+		{
+			const float X = -Len * 0.46f + BoardW * (B + 0.5f);
+			AddBoardBox(FVector(X, Dir * (HalfWidth + 130.f), 55.f), FVector(BoardW - 12.f, 14.f, 110.f), B);
+		}
+	}
+
+	for (int32 SX = -1; SX <= 1; SX += 2)
+	{
+		for (int32 SY = -1; SY <= 1; SY += 2)
+		{
+			const FVector Base(SX * (HalfLength + 500.f), SY * (HalfWidth + 900.f), 0.f);
+			AddBox(Base + FVector(0.f, 0.f, 1300.f), FVector(70.f, 70.f, 2600.f), Steel, false, true);
+			AddBox(Base + FVector(0.f, 0.f, 2680.f), FVector(520.f, 140.f, 240.f), FLinearColor(0.95f, 0.95f, 0.88f), false, true);
+		}
+	}
+
+	// crowd: mannequin spectators filling the first ten rows of each side
 	{
 		USkeletalMesh* SpecMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 		UAnimSequence* SpecIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
@@ -248,7 +300,7 @@ void ARLPitch::AddStands()
 			MA->SetVectorParameterValue(TEXT("Color"), FLinearColor(2.4f, 0.75f, 0.18f));
 			UMaterialInstanceDynamic* MB = UMaterialInstanceDynamic::Create(KitBase, this);
 			MB->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 1.15f, 2.4f));
-			const float Spread = HalfLength * 1.1f;
+			const float Spread = HalfLength * 1.15f;
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
 				const float DirS = (Side == 0) ? 1.f : -1.f;
@@ -260,98 +312,21 @@ void ARLPitch::AddStands()
 				Spawner->IdleAnimation = SpecIdle;
 				Spawner->MaterialVariantA = MA;
 				Spawner->MaterialVariantB = MB;
-				Spawner->Rows = 2;
-				Spawner->SeatsPerRow = 12;
-				Spawner->RowDepth = 210.f;
-				Spawner->RowRise = 140.f;
-				Spawner->SeatSpacing = Spread / 11.f;
-				Spawner->ScaleMinimum = 0.72f;
-				Spawner->ScaleMaximum = 0.78f;
-				Spawner->RandomSeed = 1234 + Side;
-				Spawner->FirstRowLocation = FVector(0.f, 0.f, 165.f);
-				Spawner->SetActorLocation(FVector(0.f, DirS * (HalfWidth + 250.f + 133.f), 0.f));
-				Spawner->SetActorRotation(FRotator(0.f, (Side == 0) ? -90.f : 90.f, 0.f));
+				Spawner->Rows = 10;
+				Spawner->SeatsPerRow = 48;
+				Spawner->RowDepth = RowDepth;
+				Spawner->RowRise = RowRise;
+				Spawner->SeatSpacing = (Spread * 2.f) / 47.f;
+				Spawner->ScaleMinimum = 0.70f;
+				Spawner->ScaleMaximum = 0.76f;
+				Spawner->RandomSeed = 4242 + Side;
+				Spawner->FirstRowLocation = FVector(0.f, 0.f, 35.f);
+				Spawner->SetActorLocation(FVector(0.f, DirS * (HalfWidth + BackOffset + RowDepth * 0.5f), 0.f));
+				Spawner->SetActorRotation(FRotator(0.f, (Side == 0) ? 90.f : -90.f, 0.f));
 				Spawner->BuildCrowd();
 			}
 		}
 	}
-
-	// side stands: raked bowl of steps, two rows of people on every tier
-	for (int32 S = 0; S < 2; ++S)
-	{
-		const float Dir = (S == 0) ? 1.f : -1.f;
-		const float Y0 = Dir * (HalfWidth + 250.f);
-		const float Len = HalfLength * 2.f + 1300.f;
-		const int32 Cols = 132;
-		for (int32 T = 0; T < Tiers; ++T)
-		{
-			const float ZTop = 95.f + T * TierRise;
-			const float Y = Y0 + Dir * (T * TierDepth + TierDepth * 0.5f);
-			AddBox(FVector(0.f, Y, ZTop * 0.5f), FVector(Len, TierDepth, ZTop), Concrete, false, true);
-			for (int32 Row = 0; Row < 2; ++Row)
-			{
-				const float YY = Y0 + Dir * (T * TierDepth + 28.f + Row * 48.f);
-				for (int32 I = 0; I < Cols; ++I)
-				{
-					const float X = -Len * 0.5f + 32.f + I * 40.f;
-					const int32 H = T * 7331 + I * 977 + Row * 131 + S * 17;
-					if ((H % 11) == 0) { continue; }
-					AddCrowdInstance(X + (float)(H % 13) - 6.f, YY, ZTop + 17.f, H);
-				}
-			}
-		}
-		const float YBack = Y0 + Dir * (Tiers * TierDepth + 40.f);
-		AddBox(FVector(0.f, YBack, 430.f), FVector(Len, 80.f, 860.f), ConcreteDark, false, true);
-		AddBox(FVector(0.f, YBack + Dir * 60.f, 905.f), FVector(Len, 200.f, 70.f), ConcreteDark, false, true);
-	}
-
-	// end stands behind both goals, same rake, shorter run
-	for (int32 S = 0; S < 2; ++S)
-	{
-		const float Dir = (S == 0) ? 1.f : -1.f;
-		const float X0 = Dir * (HalfLength + 260.f);
-		const float Len = HalfWidth * 2.f + 1000.f;
-		const int32 Cols = 86;
-		for (int32 T = 0; T < Tiers; ++T)
-		{
-			const float ZTop = 95.f + T * TierRise;
-			const float X = X0 + Dir * (T * TierDepth + TierDepth * 0.5f);
-			AddBox(FVector(X, 0.f, ZTop * 0.5f), FVector(TierDepth, Len, ZTop), Concrete, false, true);
-			for (int32 Row = 0; Row < 2; ++Row)
-			{
-				const float XX = X0 + Dir * (T * TierDepth + 28.f + Row * 48.f);
-				for (int32 I = 0; I < Cols; ++I)
-				{
-					const float Y = -Len * 0.5f + 32.f + I * 40.f;
-					const int32 H = T * 5471 + I * 613 + Row * 89 + S * 29;
-					if ((H % 11) == 0) { continue; }
-					AddCrowdInstance(XX, Y + (float)(H % 13) - 6.f, ZTop + 17.f, H);
-				}
-			}
-		}
-		const float XBack = X0 + Dir * (Tiers * TierDepth + 40.f);
-		AddBox(FVector(XBack, 0.f, 430.f), FVector(80.f, Len, 860.f), ConcreteDark, false, true);
-		AddBox(FVector(XBack + Dir * 60.f, 0.f, 905.f), FVector(200.f, Len, 70.f), ConcreteDark, false, true);
-	}
-
-	// corner fillers close the bowl so no daylight leaks between stands
-	for (int32 C = 0; C < 4; ++C)
-	{
-		const float CX = ((C & 1) ? 1.f : -1.f) * (HalfLength + 880.f);
-		const float CY = ((C & 2) ? 1.f : -1.f) * (HalfWidth + 880.f);
-		AddBox(FVector(CX, CY, 430.f), FVector(700.f, 700.f, 860.f), ConcreteDark, false, true);
-	}
-
-	// floodlight pylons
-	for (int32 Corner = 0; Corner < 4; ++Corner)
-	{
-		const float CX = ((Corner & 1) ? 1.f : -1.f) * (HalfLength + 420.f);
-		const float CY = ((Corner & 2) ? 1.f : -1.f) * (HalfWidth + 420.f);
-		AddCyl(FVector(CX, CY, 330.f), 26.f, 660.f, FLinearColor(0.16f, 0.17f, 0.20f));
-		AddBox(FVector(CX, CY, 690.f), FVector(190.f, 70.f, 26.f), FLinearColor(0.10f, 0.11f, 0.13f), false, true);
-		AddBox(FVector(CX, CY, 706.f), FVector(170.f, 56.f, 8.f), FLinearColor(0.95f, 0.96f, 0.92f), false, true);
-	}
-	AddAdBoards();
 }
 
 void ARLPitch::AddAdBoards()
@@ -369,7 +344,7 @@ void ARLPitch::AddAdBoards()
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const float Y = (Side == 0) ? BoardY : -BoardY;
-			AddBox(FVector(X + SegLen * 0.5f, Y, BoardZ), FVector(SegLen - 26.f, 18.f, BoardH), Brands[Idx % 5], false, true);
+			AddBoardBox(FVector(X + SegLen * 0.5f, Y, BoardZ), FVector(SegLen - 26.f, 18.f, BoardH), Idx);
 			++Idx;
 		}
 	}
@@ -378,7 +353,7 @@ void ARLPitch::AddAdBoards()
 		const float X = (Side == 0) ? (HalfLength + 290.f) : -(HalfLength + 290.f);
 		for (float Y = -HalfWidth + 100.f; Y < HalfWidth - 100.f; Y += SegLen)
 		{
-			AddBox(FVector(X, Y + SegLen * 0.5f, BoardZ), FVector(18.f, SegLen - 26.f, BoardH), Brands[Idx % 5], false, true);
+			AddBoardBox(FVector(X, Y + SegLen * 0.5f, BoardZ), FVector(18.f, SegLen - 26.f, BoardH), Idx + 1);
 			++Idx;
 		}
 	}
@@ -557,6 +532,28 @@ void ARLPitch::BeginPlay()
 
 	AddGoal(-HalfLength, -1.f);
 	AddGoal(HalfLength, 1.f);
+	// unlit sky dome: cheap on mobile and fixed to the palette
+	{
+		UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		UMaterialInterface* SkyMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SkyTex.M_SkyTex"));
+		UTexture2D* SkyTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/sky_equirect.sky_equirect"));
+		if (SphereMesh && SkyMat)
+		{
+			UStaticMeshComponent* Dome = NewObject<UStaticMeshComponent>(this, TEXT("SkyDome"));
+			Dome->SetStaticMesh(SphereMesh);
+			Dome->SetupAttachment(Root);
+			Dome->RegisterComponent();
+			Dome->SetWorldScale3D(FVector(4000.f));
+			Dome->SetWorldLocation(FVector(0.f, 0.f, -2000.f));
+			Dome->SetWorldRotation(FRotator(180.f, 0.f, 0.f));
+			UMaterialInstanceDynamic* SkyMid = UMaterialInstanceDynamic::Create(SkyMat, this);
+			if (SkyMid && SkyTex) { SkyMid->SetTextureParameterValue(TEXT("SkyTexture"), SkyTex); }
+			Dome->SetMaterial(0, SkyMid);
+			Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Dome->SetCastShadow(false);
+			Dome->SetMobility(EComponentMobility::Movable);
+		}
+	}
 	AddStands();
 	AddStadiumLighting();
 	AddLighting();

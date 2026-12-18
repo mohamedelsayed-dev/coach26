@@ -33,6 +33,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmLMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
+	UPROPERTY() UStaticMeshComponent* FaceMesh = nullptr;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HairMesh;
 	UPROPERTY() TArray<UStaticMeshComponent*> HeadParts;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USkeletalMeshComponent* SkeletalBody;

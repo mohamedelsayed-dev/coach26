@@ -29,6 +29,7 @@ private:
 
 	UMaterialInterface* MatFor(const FLinearColor& Colour);
 	UStaticMeshComponent* AddBox(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bCollide, bool bVisible);
+	UStaticMeshComponent* AddBoardBox(const FVector& Centre, const FVector& Size, int32 TexIndex);
 	UStaticMeshComponent* AddCyl(const FVector& Centre, float Radius, float Height, const FLinearColor& Colour);
 	void AddLine(const FVector& A, const FVector& B, float Thickness, const FLinearColor& Colour);
 	void AddCircle(const FVector& Centre, float Radius, int32 Segments, float Thickness, const FLinearColor& Colour);

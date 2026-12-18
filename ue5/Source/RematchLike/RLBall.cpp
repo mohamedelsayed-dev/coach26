@@ -1,4 +1,5 @@
 #include "RLBall.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -84,6 +85,7 @@ void ARLBall::BeginPlay()
 
 void ARLBall::Kick(const FVector& Impulse)
 {
+	if (USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/kick.kick"))) { UGameplayStatics::PlaySound2D(this, S, 0.9f); }
 	if (Ball && Ball->IsSimulatingPhysics())
 	{
 		Ball->AddImpulse(Impulse, NAME_None, false);

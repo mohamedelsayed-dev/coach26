@@ -1,10 +1,10 @@
 package com.epicgames.unreal;
 
-import com.YourCompany.RematchLike.OBBDownloaderService;
-import com.YourCompany.RematchLike.DownloaderActivity;
+import com.instinct.coach26.OBBDownloaderService;
+import com.instinct.coach26.DownloaderActivity;
 import android.app.Activity;
 import com.google.android.vending.expansion.downloader.Helpers;
-import com.YourCompany.RematchLike.OBBData;
+import com.instinct.coach26.OBBData;
 
 
 public class DownloadShim
