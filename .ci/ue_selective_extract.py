@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Extract only what a Linux cook for Android needs from an Unreal Engine zip.
+
+  python3 ue_selective_extract.py <zip> <dest> [--list] [--min-free-gib N]
+
+Most of the archive (Editor-only plugins, Windows and Mac binaries, source, templates,
+samples) is never touched by a headless cook. Selecting entries keeps a CI runner inside
+its disk budget and cuts the download to what matters when the archive is remote.
+
+Plugins are decided from the archive itself: every .uplugin whose EnabledByDefault is true
+is kept, plus a small allowlist of plugins the Android packaging path needs. Nothing is
+hardcoded that the archive can tell us.
+
+Exit codes: 0 ok, 2 nothing matched, 3 not enough space, 4 bad archive.
+"""
+import sys, os, json, zipfile, shutil, time
+
+ALWAYS = [
+    "Engine/Binaries/Linux/", "Engine/Binaries/Android/", "Engine/Platforms/Android/",
+    "Engine/Binaries/DotNET/", "Engine/Binaries/ThirdParty/", "Engine/Content/",
+    "Engine/Config/", "Engine/Shaders/", "Engine/Build/", "Engine/Intermediate/Build/",
+]
+# needed by the Android packaging path even when a plugin is not on by default
+ANDROID_EXTRA = [
+    "Engine/Plugins/Runtime/AndroidFileServer/",
+    "Engine/Plugins/Runtime/AndroidPermission/",
+    "Engine/Plugins/Runtime/GooglePAD/",
+]
+
+def plugin_dirs(zf):
+    keep, seen = [], set()
+    for info in zf.infolist():
+        if not info.filename.endswith(".uplugin"):
+            continue
+        try:
+            with zf.open(info) as fh:
+                data = json.loads(fh.read().decode("utf-8-sig"))
+        except Exception:
+            continue
+        if data.get("EnabledByDefault"):
+            folder = info.filename.rsplit("/", 1)[0] + "/"
+            if folder not in seen:
+                seen.add(folder); keep.append(folder)
+    return keep
+
+def main():
+    if len(sys.argv) < 3:
+        print(__doc__); return 1
+    zpath, dest = sys.argv[1], sys.argv[2]
+    only_list = "--list" in sys.argv
+    min_free = 0
+    if "--min-free-gib" in sys.argv:
+        min_free = float(sys.argv[sys.argv.index("--min-free-gib") + 1]) * 2**30
+    try:
+        zf = zipfile.ZipFile(zpath)
+    except Exception as e:
+        print(f"cannot read archive: {e}"); return 4
+    prefixes = ALWAYS + ANDROID_EXTRA + plugin_dirs(zf)
+    picked = [i for i in zf.infolist()
+              if not i.filename.endswith("/") and any(i.filename.startswith(p) for p in prefixes)]
+    total = sum(i.file_size for i in picked)
+    print(f"prefixes: {len(prefixes)} (of which {len(prefixes)-len(ALWAYS)-len(ANDROID_EXTRA)} default-enabled plugin dirs)")
+    print(f"selected {len(picked)} entries, {total/2**30:.2f} GiB unpacked")
+    if not picked:
+        return 2
+    if only_list:
+        for i in sorted(picked, key=lambda x: -x.file_size)[:25]:
+            print(f"  {i.file_size/2**20:9.1f} MiB  {i.filename}")
+        return 0
+    os.makedirs(dest, exist_ok=True)
+    free = shutil.disk_usage(dest).free
+    need = total * 1.1 + min_free
+    if free < need:
+        print(f"not enough space: need {need/2**30:.1f} GiB, have {free/2**30:.1f} GiB")
+        return 3
+    t0 = time.time(); written = 0
+    for n, info in enumerate(picked, 1):
+        target = os.path.join(dest, info.filename)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with zf.open(info) as src, open(target, "wb") as dst:
+            shutil.copyfileobj(src, dst, 4 << 20)
+        written += info.file_size
+        if n % 5000 == 0:
+            print(f"  {n}/{len(picked)} files, {written/2**30:.1f} GiB", flush=True)
+    el = time.time() - t0
+    print(f"extracted {len(picked)} files, {written/2**30:.2f} GiB in {el/60:.1f} min "
+          f"({written/2**20/max(el,1):.0f} MiB/s)")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
