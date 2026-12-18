@@ -1,0 +1,39 @@
+name: runner-disk
+on:
+  push:
+    paths:
+      - '.github/workflows/runner-disk.yml'
+permissions:
+  contents: read
+concurrency:
+  group: runner-disk
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: disk before cleanup
+        run: |
+          set -uo pipefail
+          echo "=== df -B1 ==="
+          df -B1 -x tmpfs -x devtmpfs || true
+          echo "=== findmnt ==="
+          findmnt -b -o TARGET,SOURCE,FSTYPE,SIZE,AVAIL || true
+          echo "=== lsblk ==="
+          lsblk -b -o NAME,SIZE,TYPE,MOUNTPOINT || true
+          echo "=== image ==="
+          head -3 /etc/os-release || true
+          uname -a || true
+          env | grep -E '^ImageOS|^RUNNER_ENVIRONMENT|^RUNNER_NAME' | sort || true
+      - name: free disk
+        run: |
+          set -uo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo apt-get clean || true
+      - name: disk after cleanup
+        run: |
+          set -uo pipefail
+          df -B1 -x tmpfs -x devtmpfs || true
+          findmnt -b -o TARGET,SOURCE,FSTYPE,SIZE,AVAIL || true
+          lsblk -b -o NAME,SIZE,TYPE,MOUNTPOINT || true
