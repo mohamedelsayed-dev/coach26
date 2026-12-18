@@ -95,3 +95,44 @@ Rules learned the hard way:
 
 The APK is deliberately NOT in git: the repo rejects binaries (pre-receive hook).
 Build it from this checkpoint with the steps in section 4.
+
+## 8. Faces (how the heads get a face without a face mesh)
+
+The mannequin head is part of the single body material slot, so faces are painted by the body
+material itself, not by a second material or a component.
+
+- `M_KitRegions` (`Content/Materials`) samples `FaceTexture` (a Texture Object Parameter) and
+  linearly interpolates it over the base colour, masked to the front of the head band.
+- Mapping, in the material's local-position graph: u = (X + C24) * C25 with C24 = 8.5 and
+  C25 = 1/17 (head is about 17 cm wide); v comes from the head Z band with C26 = 180 and
+  C27 = -1/24. C30 = 156 and C32 = 182 bound the head band, C28/C29/C31/C33 shape the mask.
+- Six face cards live at `Content/Art/face_0*` and are flat vector art in the kit palette:
+  hair mass at the temples, thick brows, large eyes, a smile. Thin features disappear at the
+  20-40 px a head actually occupies on screen, so the cards are deliberately bold.
+- `ARLCharacter::ApplyTeamColour()` assigns one card per player with
+  `SetTextureParameterValue("FaceTexture", ...)`.
+- Debug: `-facecloseup` and `-faceprobe` command-line flags exist (probe swaps in a banded
+  calibration texture). Note the close-up camera path does not currently take over the view -
+  judge the face from the normal gameplay camera instead.
+
+Constants that were tried and look wrong: C26 = 176 with C27 = -1/22 pushes the mouth onto the
+neck, and C26 = 182 with C27 = -1/16 pulls the hair band over the whole face. 180 / -1/24 is the
+framing that reads.
+
+## 9. HUD layout constants (all in `RLHUD.cpp`, 1280x720 reference units)
+
+- Buttons: BtnR 40, ring radius 76, ring centre (1128, 512); Shoot at +ring on X, Sprint at
+  +ring on Y, Pass at -ring X, Tackle at -ring Y.
+- Radar: centre (1181, 152), radius 59. The y value matters: at 99 the disc sat directly under
+  the stadium roof beam and read as sliced. 152 keeps the whole disc plus margin inside the
+  safe area at 16:9 and 20:9.
+- Thumb stick: centre (152, 566), radius 92, dark fill with a light inner hairline and a solid
+  dark knob with a light rim.
+
+## 10. The APK
+
+- Built from `characters` (commit 66529c5 or later) and published on the orphan branch `apk`
+  through Git LFS, so the download survives the build box:
+  https://github.com/mohamedelsayed-dev/coach26/raw/apk/RematchLike-arm64.apk
+- A full rebuild with a warm DDC takes about 35 s to cook and about 50 s to package; the LFS
+  push of the 179 MB APK is the slow part at roughly a minute.
