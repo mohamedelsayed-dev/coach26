@@ -47,6 +47,21 @@ void ARLCameraPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("facecloseup"))) // FACECU_BRANCH
+	{
+		const FVector Head = Focus + FVector(0.f, 0.f, 172.f);
+		const FVector CamLoc = Head + FVector(-95.f, 0.f, 0.f);
+		SetActorLocation(CamLoc);
+		SetActorRotation((Head - CamLoc).Rotation());
+		if (Camera)
+		{
+			Camera->SetWorldLocation(CamLoc);
+			Camera->SetWorldRotation((Head - CamLoc).Rotation());
+			Camera->SetFieldOfView(32.f);
+		}
+		return;
+	}
+
 	const FVector Desired(Focus.X - FollowDistance, Focus.Y, FollowHeight);
 	FVector Current = GetActorLocation();
 	if (Current.IsNearlyZero()) { Current = Desired; }

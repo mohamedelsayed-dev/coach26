@@ -368,6 +368,7 @@ void ARLCharacter::ApplyTeamColour()
 					TEXT("/Game/Art/face_05_deep_upturned.face_05_deep_upturned"),
 					TEXT("/Game/Art/face_06_pale_blonde.face_06_pale_blonde") };
 				UTexture2D* FaceTex = LoadObject<UTexture2D>(nullptr, FP[FMath::Abs(ShirtNumber * 5 + Team * 2) % 6]);
+				if (FParse::Param(FCommandLine::Get(), TEXT("faceprobe"))) { FaceTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/uvprobe.uvprobe")); }
 				if (FaceTex) { Rgn->SetTextureParameterValue(TEXT("FaceTexture"), FaceTex); UE_LOG(LogTemp, Warning, TEXT("KITREGION facetex=%s"), *FaceTex->GetName()); }
 			}
 			const int32 Slots = FMath::Max(1, SkeletalBody->GetNumMaterials());

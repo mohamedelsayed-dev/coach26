@@ -12,6 +12,7 @@ public:
 	ARLCharacter();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	void ForceFaceVisible();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Team = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 ShirtNumber = 10;
