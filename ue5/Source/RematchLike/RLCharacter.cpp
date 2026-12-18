@@ -115,7 +115,7 @@ void ARLCharacter::BeginPlay()
 	if (Soldier)
 	{
 		bSoldier = true;
-		SkeletalBody->SetRelativeLocation(FVector::ZeroVector);
+		{ const FBoxSphereBounds B = SkelMesh->GetBounds(); const float LowestZ = B.Origin.Z - B.BoxExtent.Z; const float CapH = GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, -CapH - LowestZ)); UE_LOG(LogTemp, Warning, TEXT("FEET lowest=%.1f capH=%.1f"), LowestZ, CapH); } SkeletalBody->SetCastShadow(true);
 		SkeletalBody->SetRelativeScale3D(FVector(1.f));
 		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierIdle.SoldierIdle"));
 		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierWalk.SoldierWalk"));
