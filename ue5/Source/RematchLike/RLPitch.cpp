@@ -1,4 +1,7 @@
 #include "RLPitch.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -190,6 +193,50 @@ void ARLPitch::AddStands()
 	const int32 Tiers = 10;
 	const float TierRise = 70.f;
 	const float TierDepth = 105.f;
+
+	// ORDER 1: 48 real spectators on the front and middle rows, engine mannequin, two kit colours
+	{
+		USkeletalMesh* SpecMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
+		UAnimSequence* SpecIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
+		UMaterialInterface* KitBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+		if (SpecMesh && SpecIdle && KitBase)
+		{
+			const float Spread = HalfLength * 1.1f;
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const float DirS = (Side == 0) ? 1.f : -1.f;
+				for (int32 Row = 0; Row < 2; ++Row)
+				{
+					const float T = (Row == 0) ? 1.f : 3.f;
+					const float YY = DirS * (HalfWidth + 250.f) + DirS * (T * 105.f + 60.f);
+					const float ZZ = 95.f + T * 70.f + 48.f;
+					for (int32 I = 0; I < 12; ++I)
+					{
+						const float XX = -Spread * 0.5f + Spread * (I / 11.f);
+						USkeletalMeshComponent* Spec = NewObject<USkeletalMeshComponent>(this);
+						Spec->SetSkeletalMesh(SpecMesh);
+						Spec->SetupAttachment(Root);
+						Spec->RegisterComponent();
+						Spec->SetMobility(EComponentMobility::Movable);
+						Spec->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+						Spec->SetCastShadow(false);
+						Spec->SetWorldLocation(FVector(XX, YY, ZZ));
+						Spec->SetWorldRotation(FRotator(0.f, (Side == 0) ? -90.f : 90.f, 0.f));
+						Spec->SetWorldScale3D(FVector(0.75f));
+						UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(KitBase, this);
+						const bool bOrange = ((I + Row + Side) % 2) == 0;
+						MID->SetVectorParameterValue(TEXT("Color"), bOrange ? FLinearColor(2.4f, 0.75f, 0.18f) : FLinearColor(0.16f, 1.15f, 2.4f));
+						Spec->SetMaterial(0, MID);
+						Spec->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+						Spec->PlayAnimation(SpecIdle, true);
+						Spec->SetPosition((float)(((I * 37) + (Row * 13) + (Side * 7)) % 100) * 0.08f);
+						Spectators.Add(Spec);
+					}
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("SPECTATORS %d"), Spectators.Num());
+		}
+	}
 
 	// side stands: raked bowl of steps, two rows of people on every tier
 	for (int32 S = 0; S < 2; ++S)

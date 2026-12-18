@@ -1,6 +1,8 @@
 #include "RLGameMode.h"
 #include "RLBall.h"
 #include "RLCharacter.h"
+#include "RLBroadcastCharacter.h"
+#include "GameFramework/PlayerController.h"
 #include "RLPitch.h"
 #include "RLCameraPawn.h"
 #include "RLHUD.h"
@@ -66,7 +68,15 @@ void ARLGameMode::BeginPlay()
 		{
 			const float Sign = (Team == 0) ? 1.f : -1.f;
 			const FVector Home(Sign * Formation[i][0], Formation[i][1], 90.f);
-			ARLCharacter* P = World->SpawnActor<ARLCharacter>(Home + FVector(0.f, 0.f, 10.f), FRotator(0.f, Team == 0 ? 0.f : 180.f, 0.f), Params);
+			ARLCharacter* P = nullptr;
+			if (Team == 0 && i == 3)
+			{
+				P = World->SpawnActor<ARLBroadcastCharacter>(Home + FVector(0.f, 0.f, 10.f), FRotator(0.f, 0.f, 0.f), Params);
+			}
+			else
+			{
+				P = World->SpawnActor<ARLCharacter>(Home + FVector(0.f, 0.f, 10.f), FRotator(0.f, Team == 0 ? 0.f : 180.f, 0.f), Params);
+			}
 			if (P)
 			{
 				P->Team = Team;
@@ -76,6 +86,13 @@ void ARLGameMode::BeginPlay()
 				Players.Add(P);
 				if (Team == 0 && i == 3) { UserPlayer = P; }
 			}
+		}
+	}
+	if (UserPlayer)
+	{
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			PC->SetViewTargetWithBlend(UserPlayer, 0.f);
 		}
 	}
 }
