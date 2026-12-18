@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 2fb819ef, new stack, link 00:55 EET
+# dispatch-stamp: tree 2fb819ef, stack v3 (progress lines, extract tee+rc, phases rc handler), link 01:45 EET
 on:
   workflow_dispatch: null
   push:
