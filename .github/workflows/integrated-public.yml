@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: full tree, fresh link
+# dispatch-stamp: full tree, engine link 23:48 EET
 on:
   workflow_dispatch:
   push:
@@ -96,6 +96,10 @@ jobs:
               kept += 1
           for k, v in tot.most_common(60):
               print(f'{v / 2**30:9.2f} GiB  {cnt[k]:7d}  {k}')
+          if total < 40000000000:
+              print(f'archive total {total} bytes ({total / 2**30:.2f} GiB), {sum(cnt.values())} members, {len(tot)} groups')
+              print('::error::this archive is not the Unreal engine (under 40 GB); refusing to plan around it')
+              sys.exit(1)
           print(f'archive total {total} bytes ({total / 2**30:.2f} GiB), {sum(cnt.values())} members, {len(tot)} groups')
           print(f'reduced need {need} bytes ({need / 2**30:.2f} GiB), keeping {kept} members, skipping prefixes: {" ".join(skip)}')
           import shutil
