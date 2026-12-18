@@ -19,6 +19,9 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 
+	// call after setting the properties from code
+	void BuildCrowd() { RebuildCrowd(); }
+
 	UPROPERTY(EditAnywhere, Category = "Crowd")
 	TObjectPtr<USkeletalMesh> SpectatorMesh = nullptr;
 

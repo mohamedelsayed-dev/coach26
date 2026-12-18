@@ -269,7 +269,7 @@ void ARLPitch::AddStands()
 				Spawner->FirstRowLocation = FVector(0.f, 0.f, 165.f);
 				Spawner->SetActorLocation(FVector(0.f, DirS * (HalfWidth + 250.f + 133.f), 0.f));
 				Spawner->SetActorRotation(FRotator(0.f, (Side == 0) ? -90.f : 90.f, 0.f));
-				Spawner->RerunConstructionScripts();
+				Spawner->BuildCrowd();
 			}
 		}
 	}
