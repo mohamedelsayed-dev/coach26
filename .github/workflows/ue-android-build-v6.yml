@@ -1,0 +1,138 @@
+# Unreal 5.9 -> Android arm64 APK on a free public-repo GitHub runner.
+# Manual only, owner only, pinned actions, pinned commits, read-only token,
+# the engine URL never touches argv or the log, APK is the only artifact,
+# everything secret is purged on success and on failure.
+#
+# Order matters: the two checkouts and the cheap assertions run BEFORE the
+# engine download, so a wrong commit or a missing script fails in seconds
+# instead of after a 41 GB transfer.
+name: ue-android-build-v6
+on:
+  workflow_dispatch:
+    inputs:
+      game_sha:
+        description: exact coach26 commit to build
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ue-android
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.actor == 'mohamedelsayed-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: disk preflight
+        run: |
+          avail=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+          echo "root filesystem: ${avail} GB available"
+          test "$avail" -ge 60 || { echo "::error::${avail} GB free, 60 GB needed"; exit 1; }
+      - name: free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo apt-get clean || true
+          df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mohamedelsayed-dev/coach26
+          ref: ${{ inputs.game_sha }}
+          path: game
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mohamedelsayed-dev/coach26
+          ref: ${{ github.workflow_sha }}
+          path: ci
+          fetch-depth: 1
+          persist-credentials: false
+      - name: preflight assertions
+        run: |
+          test -f game/ue5/RematchLike.uproject || { echo "::error::no .uproject at game/ue5, wrong game_sha"; exit 1; }
+          test -f game/ue5/Config/DefaultEngine.ini || { echo "::error::no DefaultEngine.ini at game/ue5"; exit 1; }
+          test -f ci/.ci/ue_selective_extract.py || { echo "::error::extractor missing at ci/.ci"; exit 1; }
+          test -f ci/.ci/patch_project.py || { echo "::error::patcher missing at ci/.ci"; exit 1; }
+          python3 -c "import ast,sys; [ast.parse(open(p).read()) for p in sys.argv[1:]]" ci/.ci/ue_selective_extract.py ci/.ci/patch_project.py
+          grep -q 'bBuildForES31' game/ue5/Config/DefaultEngine.ini || { echo "::error::no ES3.1 anchor in DefaultEngine.ini"; exit 1; }
+          echo "project and scripts present and parse"
+          du -sh game ci
+      - name: toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jdk-headless unzip zip curl
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -sSL -o /tmp/cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdline.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          {
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+            echo "NDKROOT=$ANDROID_HOME/ndk/27.2.12479018"
+            echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64"
+          } >> "$GITHUB_ENV"
+      - name: stream the full engine straight to disk
+        env:
+          UE_ZIP_URL: ${{ secrets.UE_ZIP_URL }}
+        run: |
+          test -n "$UE_ZIP_URL" || { echo "::error::engine secret is not set"; exit 1; }
+          umask 077
+          printf 'url = "%s"\n' "$UE_ZIP_URL" > "$RUNNER_TEMP/ue.curlrc"
+          python3 ci/.ci/ue_stream_extract2.py --url-file "$RUNNER_TEMP/ue.curlrc" \
+            "$HOME/ue" --min-free-gib 12 --chunk-mib 32
+          du -sb "$HOME/ue" | awk '{printf "engine bytes: %d (%.2f GiB)\n", $1, $1/1073741824}'
+          df -B1 / | awk 'NR==2 {printf "free after stream: %d bytes (%.2f GiB)\n", $4, $4/1073741824}'
+      - name: space headroom gate before compiling
+        run: |
+          free_bytes=$(df -B1 / | awk 'NR==2 {print $4}')
+          printf 'free=%d bytes\n' "$free_bytes"
+          if [ "$free_bytes" -lt 12884901888 ]; then
+            echo "::error::less than 12 GiB free before compiling: $free_bytes"
+            exit 1
+          fi
+      - name: project settings
+        run: python3 ci/.ci/patch_project.py game/ue5
+      - name: editor build
+        timeout-minutes: 50
+        run: |
+          "$HOME/ue/Engine/Build/BatchFiles/Linux/Build.sh" RematchLikeEditor Linux Development \
+            -project="$PWD/game/ue5/RematchLike.uproject" -waitmutex
+      - name: cook
+        timeout-minutes: 60
+        run: |
+          cd game/ue5
+          "$HOME/ue/Engine/Binaries/Linux/UnrealEditor-Cmd" RematchLike.uproject \
+            -run=Cook -TargetPlatform=Android -unattended -unversioned -fileopenlog -stdout -abslog=/tmp/cook.log || true
+          test -d Saved/Cooked/Android || { tail -40 /tmp/cook.log; echo "::error::cook produced nothing"; exit 1; }
+      - name: package
+        timeout-minutes: 40
+        run: |
+          mkdir -p out
+          "$HOME/ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$PWD/game/ue5/RematchLike.uproject" -platform=Android -skipcook -build -package -stage \
+            -clientconfig=Development -archivedirectory="$PWD/out" -nop4 -utf8output -allmaps -nocompileeditor
+      - name: verify apk
+        run: |
+          APK=$(find out -name '*.apk' | head -1)
+          test -n "$APK" || { echo "::error::no apk produced"; exit 1; }
+          ls -l "$APK"
+          unzip -l "$APK" | grep -qE '\.pak$' || { echo "::error::no cooked pak inside the apk"; exit 1; }
+          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$APK" | grep -E 'package:|native-code'
+          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$APK" | grep -q 'arm64-v8a' || { echo "::error::not arm64"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: coach26-ue-apk
+          path: out/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: purge engine and secret material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/ue.curlrc" /tmp/ue.zip /tmp/cmdline.zip
+          rm -rf "$HOME/ue"
+          echo "purged"
