@@ -94,13 +94,13 @@ jobs:
 
       - name: Export APK
         env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/.signing/release.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: coach26
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS: ${{ github.workspace }}/.signing/release.keystore
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p build
           if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
+            python3 -c "import os;p='export_presets.cfg';s=open(p).read();s=s.replace('[preset.1.options]','[preset.1.options]\nkeystore/release=\"'+os.environ['KS']+'\"\nkeystore/release_user=\"coach26\"\nkeystore/release_password=\"'+os.environ['KP']+'\"',1);open(p,'w').write(s)"
             godot --headless --path . --export-release "Android" build/coach26.apk
           else
             godot --headless --path . --export-debug "Android" build/coach26.apk
