@@ -1,5 +1,6 @@
 name: integrated-public
 on:
+  workflow_dispatch:
   push:
     paths:
       - '.github/workflows/integrated-public.yml'
