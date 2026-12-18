@@ -69,7 +69,7 @@ jobs:
           umask 077
           printf 'url = "%s"\n' "$UE_ZIP_URL" > "$RUNNER_TEMP/ue.curlrc"
           python3 - "$GITHUB_WORKSPACE/ci-tools" "$RUNNER_TEMP/ue.curlrc" "$UE_SKIP_PREFIXES" \
-            "$GITHUB_WORKSPACE/ci-tools/plan-pre.json" > "$OUT/archive-table.txt" <<'PY'
+            "$GITHUB_WORKSPACE/ci-tools/plan-pre.json" "$OUT/manifest/tree-choice.txt" > "$OUT/archive-table.txt" <<'PY'
           import collections, json, os, re, sys, zipfile
           sys.path.insert(0, sys.argv[1])
           import ue_stream_extract3 as u
@@ -96,11 +96,20 @@ jobs:
               print(f'{v / 2**30:9.2f} GiB  {cnt[k]:7d}  {k}')
           print(f'archive total {total} bytes ({total / 2**30:.2f} GiB), {sum(cnt.values())} members, {len(tot)} groups')
           print(f'reduced need {need} bytes ({need / 2**30:.2f} GiB), keeping {kept} members, skipping prefixes: {" ".join(skip)}')
-          plan = {"margin_bytes": 8589934592, "stages": [
-              {"name": "engine", "path": "/home/runner/ue", "bytes": need},
+          import shutil
+          margin = 8589934592
+          avail = shutil.disk_usage('/').free
+          full_need = total + 4200000000 + 3000000000
+          red_need = need + 4200000000 + 3000000000
+          choice = 'full' if (avail - full_need) >= margin else 'reduced'
+          engine = total if choice == 'full' else need
+          print(f'tree choice: {choice} (avail {avail} bytes, full needs {full_need}, reduced needs {red_need}, margin {margin})')
+          plan = {"margin_bytes": margin, "stages": [
+              {"name": "engine", "path": "/home/runner/ue", "bytes": engine},
               {"name": "android", "path": "/home/runner/android-sdk", "bytes": 4200000000},
               {"name": "project", "path": "/home/runner/proj", "bytes": 3000000000}]}
           json.dump(plan, open(sys.argv[4], 'w'), indent=2)
+          open(sys.argv[5], 'w').write(choice + '\n')
           PY
           rm -f "$RUNNER_TEMP/ue.curlrc"
           tail -3 "$OUT/archive-table.txt"
@@ -109,7 +118,7 @@ jobs:
           import json
           t = open('/home/runner/smoke/archive-table.txt').read()
           reduced = [l for l in t.splitlines() if l.startswith('reduced need')][-1]
-          json.dump({"engine_reduced": True,
+          json.dump({"tree_choice": open('/home/runner/smoke/manifest/tree-choice.txt').read().strip(),
                      "skip_prefixes": __import__('os').environ['UE_SKIP_PREFIXES'].split(),
                      "measured": reduced,
                      "archive_total_line": [l for l in t.splitlines() if l.startswith('archive total')][-1]},
@@ -143,9 +152,21 @@ jobs:
           umask 077
           printf 'url = "%s"\n' "$UE_ZIP_URL" > "$RUNNER_TEMP/ue.curlrc"
           skip_args=()
-          for p in $UE_SKIP_PREFIXES; do skip_args+=(--skip-prefix "$p"); done
-          python3 "$GITHUB_WORKSPACE"/ci-tools/ue_stream_extract3.py --url-file "$RUNNER_TEMP/ue.curlrc" "$UE_ROOT" \
-            --min-free-gib 10 "${skip_args[@]}" --report "$OUT/manifest/extract.json" > "$OUT/extract.log" 2>&1
+          tree=$(cat "$OUT/manifest/tree-choice.txt")
+          echo "tree: $tree"
+          if [ "$tree" != "full" ]; then
+            for p in $UE_SKIP_PREFIXES; do skip_args+=(--skip-prefix "$p"); done
+            echo "reduced tree: omitting $UE_SKIP_PREFIXES"
+          fi
+          if ! python3 "$GITHUB_WORKSPACE"/ci-tools/ue_stream_extract3.py --url-file "$RUNNER_TEMP/ue.curlrc" "$UE_ROOT" \
+              --min-free-gib 10 "${skip_args[@]}" --report "$OUT/manifest/extract.json" > "$OUT/extract.log" 2>&1; then
+            rc=$?
+            echo "engine extract failed with exit $rc"
+            grep -E '^(FAILED members|REFUSED unsafe members|not enough space|archive bytes|members:)' "$OUT/extract.log" || true
+            awk '/^(FAILED members|REFUSED unsafe members):/ {print; n=0; inb=1; next} inb && /^  / {if (n<20) print; n++; next} {inb=0}' "$OUT/extract.log" || true
+            rm -f "$RUNNER_TEMP/ue.curlrc"
+            exit "$rc"
+          fi
           rm -f "$RUNNER_TEMP/ue.curlrc"
           du -sb "$UE_ROOT" | tee "$OUT/manifest/engine-bytes.txt"
           echo "--- reduced tree must prove itself: ispc, clang, ld.lld executable and runnable ---"
