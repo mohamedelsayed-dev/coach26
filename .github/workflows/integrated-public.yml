@@ -1,4 +1,5 @@
 name: integrated-public
+# dispatch-stamp: tree 2fb819ef, new stack, link 00:55 EET
 on:
   workflow_dispatch: null
   push:
