@@ -1,7 +1,11 @@
 # Unreal 5.9 -> Android arm64 APK on a free public-repo GitHub runner.
-# Manual only, owner only, pinned actions, pinned game commit, read-only token,
+# Manual only, owner only, pinned actions, pinned commits, read-only token,
 # the engine URL never touches argv or the log, APK is the only artifact,
-# and everything secret is purged on success and on failure.
+# everything secret is purged on success and on failure.
+#
+# Order matters: the two checkouts and the cheap assertions run BEFORE the
+# engine download, so a wrong commit or a missing script fails in seconds
+# instead of after a 41 GB transfer.
 name: ue-android-build
 on:
   workflow_dispatch:
@@ -30,6 +34,30 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
           sudo apt-get clean || true
           df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mohamedelsayed-dev/coach26
+          ref: ${{ inputs.game_sha }}
+          path: game
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mohamedelsayed-dev/coach26
+          ref: 191c1c6dd8122748e54832d561234983eb0d438c
+          path: ci
+          fetch-depth: 1
+          persist-credentials: false
+      - name: preflight assertions
+        run: |
+          test -f game/ue5/RematchLike.uproject || { echo "::error::no .uproject at game/ue5, wrong game_sha"; exit 1; }
+          test -f game/ue5/Config/DefaultEngine.ini || { echo "::error::no DefaultEngine.ini at game/ue5"; exit 1; }
+          test -f ci/.ci/ue_selective_extract.py || { echo "::error::extractor missing at ci/.ci"; exit 1; }
+          test -f ci/.ci/patch_project.py || { echo "::error::patcher missing at ci/.ci"; exit 1; }
+          python3 -c "import ast,sys; [ast.parse(open(p).read()) for p in sys.argv[1:]]" ci/.ci/ue_selective_extract.py ci/.ci/patch_project.py
+          grep -q 'bBuildForES31' game/ue5/Config/DefaultEngine.ini || { echo "::error::no ES3.1 anchor in DefaultEngine.ini"; exit 1; }
+          echo "project and scripts present and parse"
+          du -sh game ci
       - name: toolchain
         run: |
           sudo apt-get update -qq
@@ -57,20 +85,6 @@ jobs:
           printf 'url = "%s"\n' "$UE_ZIP_URL" > "$RUNNER_TEMP/ue.curlrc"
           curl -sSL --fail --retry 3 --retry-delay 5 -K "$RUNNER_TEMP/ue.curlrc" -o /tmp/ue.zip
           ls -l /tmp/ue.zip
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mohamedelsayed-dev/coach26
-          ref: ${{ inputs.game_sha }}
-          path: game
-          fetch-depth: 1
-          persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mohamedelsayed-dev/coach26
-          ref: 191c1c6dd8122748e54832d561234983eb0d438c
-          path: ci
-          fetch-depth: 1
-          persist-credentials: false
       - name: extract cook subset
         run: |
           python3 ci/.ci/ue_selective_extract.py /tmp/ue.zip "$HOME/ue" --min-free-gib 12
