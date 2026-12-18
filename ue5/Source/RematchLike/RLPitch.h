@@ -36,6 +36,7 @@ private:
 	void AddCrowdInstance(float X, float Y, float Z, int32 Hash);
 	void AddGoal(float X, float Dir);
 	void AddStands();
+	void AddStadiumLighting();
 	void AddAdBoards();
 	void AddLighting();
 };

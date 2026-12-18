@@ -1,4 +1,5 @@
 #include "RLPitch.h"
+#include "CrowdSpawner.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -174,6 +175,45 @@ void ARLPitch::AddCrowdInstance(float X, float Y, float Z, int32 Hash)
 	}
 }
 
+void ARLPitch::AddStadiumLighting()
+{
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// warm key light with real shadows
+	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(
+		FVector(0.f, 0.f, 3000.f), FRotator(-46.f, 35.f, 0.f), Params);
+	if (Sun && Sun->GetLightComponent())
+	{
+		Sun->GetLightComponent()->SetIntensity(6.5f);
+		Sun->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
+		Sun->GetLightComponent()->SetCastShadows(true);
+		Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	}
+
+	// ambient fill so the shaded side of the stand is not black
+	ASkyLight* Sky = World->SpawnActor<ASkyLight>(FVector(0.f, 0.f, 1500.f), FRotator::ZeroRotator, Params);
+	if (Sky && Sky->GetLightComponent())
+	{
+		Sky->GetLightComponent()->SetIntensity(1.6f);
+		Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+		Sky->GetLightComponent()->SetRealTimeCapture(true);
+		Sky->GetLightComponent()->RecaptureSky();
+	}
+
+	// dark unlit band behind the top of the crowd, so the stands separate from the sky
+	const FLinearColor Night(0.012f, 0.014f, 0.022f);
+	for (int32 S = 0; S < 2; ++S)
+	{
+		const float Dir = (S == 0) ? 1.f : -1.f;
+		const float Y = Dir * (HalfWidth + 250.f + 10 * 105.f + 260.f);
+		AddBox(FVector(0.f, Y, 700.f), FVector(HalfLength * 2.f + 1600.f, 40.f, 1400.f), Night, false, false);
+	}
+}
+
 void ARLPitch::AddStands()
 {
 	const FLinearColor Concrete(0.15f, 0.16f, 0.19f);
@@ -194,47 +234,43 @@ void ARLPitch::AddStands()
 	const float TierRise = 70.f;
 	const float TierDepth = 105.f;
 
-	// ORDER 1: 48 real spectators on the front and middle rows, engine mannequin, two kit colours
+	// ORDER 1: crowd from the director's spawner, each row seated on its own tread
 	{
 		USkeletalMesh* SpecMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 		UAnimSequence* SpecIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
 		UMaterialInterface* KitBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
-		if (SpecMesh && SpecIdle && KitBase)
+		UWorld* World = GetWorld();
+		if (SpecMesh && SpecIdle && KitBase && World)
 		{
+			UMaterialInstanceDynamic* MA = UMaterialInstanceDynamic::Create(KitBase, this);
+			MA->SetVectorParameterValue(TEXT("Color"), FLinearColor(2.4f, 0.75f, 0.18f));
+			UMaterialInstanceDynamic* MB = UMaterialInstanceDynamic::Create(KitBase, this);
+			MB->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 1.15f, 2.4f));
 			const float Spread = HalfLength * 1.1f;
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
 				const float DirS = (Side == 0) ? 1.f : -1.f;
-				for (int32 Row = 0; Row < 2; ++Row)
-				{
-					const float T = (Row == 0) ? 1.f : 3.f;
-					const float YY = DirS * (HalfWidth + 250.f) + DirS * (T * 105.f + 60.f);
-					const float ZZ = 95.f + T * 70.f + 48.f;
-					for (int32 I = 0; I < 12; ++I)
-					{
-						const float XX = -Spread * 0.5f + Spread * (I / 11.f);
-						USkeletalMeshComponent* Spec = NewObject<USkeletalMeshComponent>(this);
-						Spec->SetSkeletalMesh(SpecMesh);
-						Spec->SetupAttachment(Root);
-						Spec->RegisterComponent();
-						Spec->SetMobility(EComponentMobility::Movable);
-						Spec->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-						Spec->SetCastShadow(false);
-						Spec->SetWorldLocation(FVector(XX, YY, ZZ));
-						Spec->SetWorldRotation(FRotator(0.f, (Side == 0) ? -90.f : 90.f, 0.f));
-						Spec->SetWorldScale3D(FVector(0.75f));
-						UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(KitBase, this);
-						const bool bOrange = ((I + Row + Side) % 2) == 0;
-						MID->SetVectorParameterValue(TEXT("Color"), bOrange ? FLinearColor(2.4f, 0.75f, 0.18f) : FLinearColor(0.16f, 1.15f, 2.4f));
-						Spec->SetMaterial(0, MID);
-						Spec->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-						Spec->PlayAnimation(SpecIdle, true);
-						Spec->SetPosition((float)(((I * 37) + (Row * 13) + (Side * 7)) % 100) * 0.08f);
-						Spectators.Add(Spec);
-					}
-				}
+				FActorSpawnParameters SP;
+				SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				ACrowdSpawner* Spawner = World->SpawnActor<ACrowdSpawner>(FVector::ZeroVector, FRotator::ZeroRotator, SP);
+				if (!Spawner) { continue; }
+				Spawner->SpectatorMesh = SpecMesh;
+				Spawner->IdleAnimation = SpecIdle;
+				Spawner->MaterialVariantA = MA;
+				Spawner->MaterialVariantB = MB;
+				Spawner->Rows = 2;
+				Spawner->SeatsPerRow = 12;
+				Spawner->RowDepth = 210.f;
+				Spawner->RowRise = 140.f;
+				Spawner->SeatSpacing = Spread / 11.f;
+				Spawner->ScaleMinimum = 0.72f;
+				Spawner->ScaleMaximum = 0.78f;
+				Spawner->RandomSeed = 1234 + Side;
+				Spawner->FirstRowLocation = FVector(0.f, 0.f, 165.f);
+				Spawner->SetActorLocation(FVector(0.f, DirS * (HalfWidth + 250.f + 133.f), 0.f));
+				Spawner->SetActorRotation(FRotator(0.f, (Side == 0) ? -90.f : 90.f, 0.f));
+				Spawner->RerunConstructionScripts();
 			}
-			UE_LOG(LogTemp, Warning, TEXT("SPECTATORS %d"), Spectators.Num());
 		}
 	}
 
@@ -520,6 +556,7 @@ void ARLPitch::BeginPlay()
 	AddGoal(-HalfLength, -1.f);
 	AddGoal(HalfLength, 1.f);
 	AddStands();
+	AddStadiumLighting();
 	AddLighting();
 
 	// invisible boundary walls with a gap at each goal mouth
