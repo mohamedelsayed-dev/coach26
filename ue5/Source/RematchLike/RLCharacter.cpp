@@ -420,7 +420,22 @@ void ARLCharacter::ApplyTeamColour()
 	Paint(ForearmRMesh, Skin);
 	Paint(HandLMesh, Skin);
 	Paint(HandRMesh, Skin);
-	if (SkeletalBody)
+	if (SkeletalBody && bMhBody)
+	{
+		// the MetaHuman body has one material slot: give it skin, and let the kit cubes carry the team colours
+		const FLinearColor MhSkin[4] = {
+			FLinearColor(0.66f, 0.48f, 0.36f), FLinearColor(0.44f, 0.29f, 0.20f),
+			FLinearColor(0.82f, 0.64f, 0.50f), FLinearColor(0.30f, 0.19f, 0.13f) };
+		UMaterialInstanceDynamic* SkinMid = UMaterialInstanceDynamic::Create(Base, this);
+		if (SkinMid)
+		{
+			SkinMid->SetVectorParameterValue(TEXT("Color"), MhSkin[FMath::Abs(ShirtNumber + Team * 2) % 4]);
+			const int32 NumSlots = FMath::Max(1, SkeletalBody->GetNumMaterials());
+			for (int32 Slot = 0; Slot < NumSlots; ++Slot) { SkeletalBody->SetMaterial(Slot, SkinMid); }
+			SkeletalBody->MarkRenderStateDirty();
+		}
+	}
+	else if (SkeletalBody)
 	{
 		UMaterialInstanceDynamic* KitMid = UMaterialInstanceDynamic::Create(Base, this);
 		KitMid->SetVectorParameterValue(TEXT("Color"), Kit);
@@ -487,6 +502,18 @@ void ARLCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	if (bMhBody) { AnimateMhBody(DeltaSeconds, Speed); }
+	if (bMhBody && FaceMesh && SkeletalBody)
+	{
+		const int32 HeadIdx = SkeletalBody->GetBoneIndex(FName(TEXT("head")));
+		if (HeadIdx != INDEX_NONE)
+		{
+			const FTransform HeadT = SkeletalBody->GetBoneTransform(HeadIdx);
+			const FRotator Yaw(0.f, GetActorRotation().Yaw, 0.f);
+			const FVector Loc = HeadT.GetLocation() + Yaw.Vector() * 9.5f + FVector(0.f, 0.f, 10.5f);
+			FaceMesh->SetWorldLocationAndRotation(Loc, Yaw);
+			FaceMesh->SetWorldScale3D(FVector(0.02f, 0.24f, 0.28f));
+		}
+	}
 	if (bMhBody && Team != LastKitTeam) { LastKitTeam = Team; BuildKit(); }
 
 	StridePhase += DeltaSeconds * (2.0f + Speed / 90.f) * (Speed > 20.f ? 1.f : 0.f);

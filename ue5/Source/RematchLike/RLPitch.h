@@ -34,7 +34,7 @@ private:
 	void AddLine(const FVector& A, const FVector& B, float Thickness, const FLinearColor& Colour);
 	void AddCircle(const FVector& Centre, float Radius, int32 Segments, float Thickness, const FLinearColor& Colour);
 	UInstancedStaticMeshComponent* MakeCrowdGroup(const FLinearColor& Colour);
-	void AddCrowdInstance(float X, float Y, float Z, int32 Hash);
+	void AddCrowdInstance(float X, float Y, float Z, int32 Hash, float Yaw = 0.f);
 	void AddGoal(float X, float Dir);
 	void AddStands();
 	void AddStadiumLighting();
