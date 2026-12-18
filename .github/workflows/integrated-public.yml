@@ -1,4 +1,5 @@
 name: integrated-public
+# dispatch-stamp: full tree, fresh link
 on:
   workflow_dispatch:
   push:
