@@ -77,7 +77,7 @@ jobs:
           grep -q 'bBuildForES31' game/ue5/Config/DefaultEngine.ini || { echo "::error::no ES3.1 anchor in DefaultEngine.ini"; exit 1; }
           echo "preflight ok"
           du -sh game ci
-      - name: ISPC canary - prove the exec-bit fix on the real archive before the full stream
+      - name: toolchain canary - prove ispc and the bundled clang before the full stream
         env:
           UE_ZIP_URL: ${{ secrets.UE_ZIP_URL }}
         run: |
@@ -85,15 +85,28 @@ jobs:
           umask 077
           printf 'url = "%s"\n' "$UE_ZIP_URL" > "$RUNNER_TEMP/ue.curlrc"
           mkdir -p smoke
+          # Pull only what UnrealBuildTool execs first: ispc, and the compiler and
+          # linker of the native toolchain that this archive carries. Paths and
+          # version come from the archive's own index and from Epic's 5.9 Linux
+          # requirements page (clang 20.1.8). A wrong or missing compiler fails
+          # here in a couple of minutes instead of after the 44 GB stream.
           python3 ci/.ci/ue_stream_extract3.py --url-file "$RUNNER_TEMP/ue.curlrc" \
-            "$HOME/ue-canary" --only-prefix Engine/Source/ThirdParty/Intel/ISPC/ \
+            "$HOME/ue-canary" \
+            --only-prefix Engine/Source/ThirdParty/Intel/ISPC/ \
+            --only-prefix Engine/Extras/ThirdPartyNotUE/SDKs/HostLinux/Linux_x64/v26_clang-20.1.8-rockylinux8/x86_64-unknown-linux-gnu/bin/ \
             --chunk-mib 32 --no-verify --report "$PWD/smoke/canary-tools.txt"
-          CANARY=$(find "$HOME/ue-canary" -type f -name ispc -path '*/bin/Linux/*' | head -1)
-          test -n "$CANARY" || { echo "::error::no Linux ispc in the archive under Engine/Source/ThirdParty/Intel/ISPC"; find "$HOME/ue-canary" -maxdepth 8 | head -40; exit 1; }
-          ls -l "$CANARY"
-          test -x "$CANARY" || { echo "::error::ispc still not executable after extraction (the v6 defect is NOT fixed)"; exit 1; }
-          "$CANARY" --version 2>&1 | head -3
-          echo "canary ok: the archive's tools now come out with their exec bit"
+          ISPC=$(find "$HOME/ue-canary" -type f -name ispc -path '*/bin/Linux/*' | head -1)
+          test -n "$ISPC" || { echo "::error::no Linux ispc under Engine/Source/ThirdParty/Intel/ISPC"; find "$HOME/ue-canary" -maxdepth 8 | head -40; exit 1; }
+          CLANG=$(find "$HOME/ue-canary" -type f -name clang -path '*x86_64-unknown-linux-gnu/bin/*' | head -1)
+          LLD=$(find "$HOME/ue-canary" -type f -name ld.lld -path '*x86_64-unknown-linux-gnu/bin/*' | head -1)
+          test -n "$CLANG" || { echo "::error::the bundled clang is not in this archive at the expected path"; find "$HOME/ue-canary" -maxdepth 12 -name clang | head -10; exit 1; }
+          test -n "$LLD" || { echo "::error::the bundled ld.lld is not in this archive at the expected path"; exit 1; }
+          for T in "$ISPC" "$CLANG" "$LLD"; do
+            ls -l "$T"
+            test -x "$T" || { echo "::error::extracted without an exec bit: $T (the v6 defect is NOT fixed)"; exit 1; }
+            "$T" --version 2>&1 | head -2
+          done
+          echo "canary ok: ispc, clang and ld.lld all extracted executable and all run"
           rm -rf "$HOME/ue-canary"
       - name: stream the full engine straight to disk
         env:
