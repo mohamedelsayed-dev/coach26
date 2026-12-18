@@ -13,15 +13,15 @@
  "Plugins": [
   {
    "Name": "MetaHumanCharacter",
-   "Enabled": true
+   "Enabled": false
   },
   {
    "Name": "MetaHuman",
-   "Enabled": true
+   "Enabled": false
   },
   {
    "Name": "MetaHumanSDK",
-   "Enabled": true
+   "Enabled": false
   }
  ]
 }

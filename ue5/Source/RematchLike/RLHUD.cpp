@@ -28,6 +28,11 @@ void ARLHUD::DrawHUD()
 	static UTexture2D* IcoTackle = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/icon_tackle_fill78.icon_tackle_fill78"));
 	static UTexture2D* ScoreBar = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/scoreboard_plain.scoreboard_plain"));
 	static UTexture2D* RadarArt = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/radar_nodots.radar_nodots"));
+	// textures stream in async on the first frames; never hand Canvas a null resource
+	auto SafeDraw = [&](UTexture2D* T, float X, float Y, float W, float H, const FLinearColor& Tint)
+	{
+		if (T && T->GetResource()) { DrawTexture(T, X, Y, W, H, 0.f, 0.f, 1.f, 1.f, Tint); }
+	};
 
 	const FLinearColor Panel(0.03f, 0.04f, 0.07f, 0.72f);
 	const FLinearColor Warm(1.f, 0.72f, 0.30f, 1.f);
@@ -36,7 +41,7 @@ void ARLHUD::DrawHUD()
 	// scoreboard: supplied bar art, real score drawn on top
 	const float BX = 33.f * SX, BY = 22.f * SY;
 	const float BW = 272.f * SX, BH = BW * (213.f / 1128.f);
-	if (ScoreBar) { DrawTexture(ScoreBar, BX, BY, BW, BH, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+	SafeDraw(ScoreBar, BX, BY, BW, BH, FLinearColor::White);
 	DrawRect(Warm, BX + BW * 0.052f, BY + BH * 0.74f, BW * 0.118f, BH * 0.038f);
 	DrawRect(Cool, BX + BW * 0.617f, BY + BH * 0.74f, BW * 0.118f, BH * 0.038f);
 	DrawText(TEXT("CAI"), Warm, BX + BW * 0.052f, BY + BH * 0.20f, Font, 0.80f * SY);
@@ -115,11 +120,11 @@ void ARLHUD::DrawHUD()
 
 	auto DrawButton = [&](const FVector2D& C, float R, UTexture2D* Plate, UTexture2D* Ico, float Alpha, float IcoScale)
 	{
-		if (Plate) { DrawTexture(Plate, C.X - R, C.Y - R, R * 2.f, R * 2.f, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha)); }
+		SafeDraw(Plate, C.X - R, C.Y - R, R * 2.f, R * 2.f, FLinearColor(1.f, 1.f, 1.f, Alpha));
 		if (Ico)
 		{
 			const float IS = R * 2.f * IcoScale;
-			DrawTexture(Ico, C.X - IS * 0.5f, C.Y - IS * 0.5f, IS, IS, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Alpha));
+			SafeDraw(Ico, C.X - IS * 0.5f, C.Y - IS * 0.5f, IS, IS, FLinearColor(1.f, 1.f, 1.f, Alpha));
 		}
 	};
 	DrawButton(ShootC, ShootR, PlateOrange, IcoShoot, 1.f, 1.f);
@@ -131,11 +136,9 @@ void ARLHUD::DrawHUD()
 	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);
 	const float RadarRadius = 98.f * SX;
 	// supplied dotless radar art; the real ten positions are drawn on top below
-	if (RadarArt)
-	{
-		DrawTexture(RadarArt, RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius,
-			RadarRadius * 2.f, RadarRadius * 2.f, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
-	}
+	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.03f, 0.05f, 0.08f, 0.86f));
+	SafeDraw(RadarArt, RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius,
+		RadarRadius * 2.f, RadarRadius * 2.f, FLinearColor::White);
 	for (ARLCharacter* P : GM->Players)
 	{
 		if (!P) { continue; }
