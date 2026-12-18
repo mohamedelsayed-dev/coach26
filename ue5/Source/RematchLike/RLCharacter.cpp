@@ -83,21 +83,7 @@ ARLCharacter::ARLCharacter()
 	HandRMesh = MakePart(this, ArmRPivot, TEXT("HandR"), Sphere, FVector(0.f, 0.f, -42.f), FVector(10.f, 10.f, 11.f));
 
 	HeadMesh = MakePart(this, Cap, TEXT("Head"), Sphere, FVector(0.f, 0.f, 65.f), FVector(24.f, 24.f, 27.f));
-	{
-		UStaticMesh* PlaneMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-		if (PlaneMesh)
-		{
-			FaceMesh = NewObject<UStaticMeshComponent>(this, TEXT("Face"));
-			FaceMesh->SetStaticMesh(PlaneMesh);
-			FaceMesh->SetupAttachment(RootComponent);
-			FaceMesh->SetRelativeLocation(FVector(12.5f, 0.f, 65.f));
-			FaceMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-			FaceMesh->SetRelativeScale3D(FVector(0.20f, 0.24f, 1.f));
-			FaceMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			FaceMesh->SetCastShadow(false);
-			FaceMesh->RegisterComponent();
-		}
-	}
+
 	HairMesh = MakePart(this, Cap, TEXT("Hair"), Sphere, FVector(0.f, 0.f, 70.f), FVector(24.5f, 24.5f, 17.f));
 
 	// rigged mannequin body from the engine template, used instead of the primitives when it loads
@@ -122,6 +108,8 @@ ARLCharacter::ARLCharacter()
 void ARLCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+
 	if (!SkeletalBody) { return; }
 	// prefer a real MetaHuman body from the engine's MetaHuman plugin content, fall back to the mannequin
 	USkeletalMesh* Soldier = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
@@ -413,6 +401,8 @@ void ARLCharacter::ApplyTeamColour()
 			TEXT("/Game/Art/face_05_deep_upturned.face_05_deep_upturned"),
 			TEXT("/Game/Art/face_06_pale_blonde.face_06_pale_blonde") };
 		UTexture2D* FaceTex = LoadObject<UTexture2D>(nullptr, FacePaths[FMath::Abs(ShirtNumber * 5 + Team * 2) % 6]);
+		UE_LOG(LogTemp, Warning, TEXT("FACEDIAG base=%s tex=%s"), FaceBase?*FaceBase->GetName():TEXT("none"), FaceTex?*FaceTex->GetName():TEXT("none"));
+		if (UMaterialInterface* Diag = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))) { FaceMesh->SetMaterial(0, Diag); FaceMesh->SetVisibility(true); UE_LOG(LogTemp, Warning, TEXT("FACEDIAG diagmat set")); }
 		if (FaceBase)
 		{
 			UMaterialInstanceDynamic* FaceMid = UMaterialInstanceDynamic::Create(FaceBase, this);

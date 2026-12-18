@@ -282,9 +282,7 @@ void ARLPitch::AddStands()
 	{
 		for (int32 SY = -1; SY <= 1; SY += 2)
 		{
-			const FVector Base(SX * (HalfLength + 500.f), SY * (HalfWidth + 900.f), 0.f);
-			AddBox(Base + FVector(0.f, 0.f, 1300.f), FVector(70.f, 70.f, 2600.f), Steel, false, true);
-			AddBox(Base + FVector(0.f, 0.f, 2680.f), FVector(520.f, 140.f, 240.f), FLinearColor(0.95f, 0.95f, 0.88f), false, true);
+			// floodlight masts removed: the broadcast camera sits between them and the far mast cut the sky in frame
 		}
 	}
 

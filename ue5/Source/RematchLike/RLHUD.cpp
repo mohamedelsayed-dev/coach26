@@ -97,8 +97,9 @@ void ARLHUD::DrawHUD()
 	// left thumb stick
 	const FVector2D StickC(152.f * SX, 566.f * SY);
 	const float StickR = 92.f * SX;
-	FillCircle(StickC, StickR, Glass);
-	RingCircle(StickC, StickR, Rim, 2.5f);
+	FillCircle(StickC, StickR, FLinearColor(0.03f, 0.05f, 0.09f, 0.55f));
+	RingCircle(StickC, StickR, FLinearColor(0.02f, 0.03f, 0.06f, 0.95f), 6.f * SX);
+	RingCircle(StickC, StickR - 3.f * SX, FLinearColor(0.85f, 0.90f, 1.f, 0.55f), 1.5f);
 	FVector2D StickDir(0.f, 0.f);
 	if (GM->UserPlayer)
 	{
@@ -107,15 +108,19 @@ void ARLHUD::DrawHUD()
 		if (V.SizeSquared() > 25.f) { StickDir = FVector2D(V.X, V.Y).GetSafeNormal(); }
 	}
 	const FVector2D KnobC = StickC + StickDir * (StickR * 0.46f);
-	FillCircle(KnobC, 38.f * SX, FLinearColor(0.90f, 0.94f, 1.f, 0.92f));
-	RingCircle(KnobC, 38.f * SX, FLinearColor(1.f, 1.f, 1.f, 0.95f), 2.f);
+	FillCircle(KnobC, 38.f * SX, FLinearColor(0.05f, 0.08f, 0.14f, 0.96f));
+	RingCircle(KnobC, 38.f * SX, FLinearColor(0.95f, 0.97f, 1.f, 0.95f), 3.f * SX);
 
 	// action buttons: supplied plates with the supplied icons on top, spaced clear of each other
-	const float ShootR = 62.f * SX, PassR = 46.f * SX, SprintR = 38.f * SX, TackleR = 42.f * SX;
-	const FVector2D ShootC(1122.f * SX, 516.f * SY);
-	const FVector2D PassC(1006.f * SX, 592.f * SY);
-	const FVector2D SprintC(1126.f * SX, 628.f * SY);
-	const FVector2D TackleC(990.f * SX, 466.f * SY);
+	// four plates on a fixed ring: equal radius, equal 90-degree gaps, whole cluster inside a 24px safe margin
+	const float BtnR = 40.f * SX;
+	const float RingR = 76.f * SX;
+	const FVector2D RingC(1128.f * SX, 512.f * SY);
+	const float ShootR = BtnR, PassR = BtnR, SprintR = BtnR, TackleR = BtnR;
+	const FVector2D ShootC(RingC.X + RingR, RingC.Y);
+	const FVector2D SprintC(RingC.X, RingC.Y + RingR * (SY / SX));
+	const FVector2D PassC(RingC.X - RingR, RingC.Y);
+	const FVector2D TackleC(RingC.X, RingC.Y - RingR * (SY / SX));
 	const bool bSprinting = GM->GetUserStamina() < 0.995f;
 
 	auto DrawButton = [&](const FVector2D& C, float R, UTexture2D* Plate, UTexture2D* Ico, float Alpha, float IcoScale)
@@ -133,10 +138,10 @@ void ARLHUD::DrawHUD()
 	DrawButton(TackleC, TackleR, PlateBlue, IcoTackle, 1.f, 0.92f);
 
 	// radar, top right, clear of the thumb cluster: 222 px circle centred near (1136, 577) at 1280x720
-	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);
-	const float RadarRadius = 98.f * SX;
+	const FVector2D RadarCentre(1181.f * SX, 99.f * SY);
+	const float RadarRadius = 59.f * SX;
 	// supplied dotless radar art; the real ten positions are drawn on top below
-	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.03f, 0.05f, 0.08f, 0.86f));
+	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.03f, 0.05f, 0.08f, 0.93f));
 	SafeDraw(RadarArt, RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius,
 		RadarRadius * 2.f, RadarRadius * 2.f, FLinearColor::White);
 	for (ARLCharacter* P : GM->Players)
