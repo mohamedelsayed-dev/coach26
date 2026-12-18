@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: mohamedelsayed-dev/coach26
-          ref: 191c1c6dd8122748e54832d561234983eb0d438c
+          ref: 0093f7244f0534eca37f194e99e3aa379aa07174
           path: ci
           fetch-depth: 1
           persist-credentials: false
