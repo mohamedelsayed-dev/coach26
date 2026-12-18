@@ -57,17 +57,80 @@ void ARLHUD::DrawHUD()
 	DrawRect(FMath::Lerp(FLinearColor(0.95f, 0.30f, 0.20f, 1.f), FLinearColor(0.35f, 0.92f, 0.55f, 1.f), Stam), BarX, BarY, BarW * Stam, BarH);
 	DrawText(TEXT("SPRINT"), FLinearColor(0.9f, 0.92f, 0.95f, 0.95f), BarX, BarY - 20.f * SY, Small, 1.f * SY);
 
-	// ability wheel, bottom left
-	for (int32 i = 0; i < 4; ++i)
+	// circular arcade controls: analog stick bottom left, action buttons bottom right
+	auto FillCircle = [&](const FVector2D& C, float R, const FLinearColor& Col)
 	{
-		const float AX = (60.f + (i % 2) * 52.f) * SX;
-		const float AY = (620.f + (i / 2) * 52.f) * SY;
-		DrawRect(Panel, AX, AY, 44.f * SX, 44.f * SY);
-		DrawText(FString::Printf(TEXT("%d"), i + 1), FLinearColor(0.85f, 0.88f, 0.92f, 1.f), AX + 16.f * SX, AY + 12.f * SY, Small, 1.f * SY);
+		const int32 Steps = FMath::Clamp((int32)(R * 0.6f), 10, 60);
+		const float StepH = (2.f * R) / Steps;
+		for (int32 i = 0; i < Steps; ++i)
+		{
+			const float Y = -R + StepH * (i + 0.5f);
+			const float W = FMath::Sqrt(FMath::Max(0.f, R * R - Y * Y));
+			DrawRect(Col, C.X - W, C.Y + Y - StepH * 0.5f, W * 2.f, StepH + 1.f);
+		}
+	};
+	auto RingCircle = [&](const FVector2D& C, float R, const FLinearColor& Col, float Th)
+	{
+		FVector2D Prev = C + FVector2D(R, 0.f);
+		for (int32 i = 1; i <= 48; ++i)
+		{
+			const float A = (2.f * PI * i) / 48.f;
+			const FVector2D P = C + FVector2D(FMath::Cos(A) * R, FMath::Sin(A) * R);
+			DrawLine(Prev.X, Prev.Y, P.X, P.Y, Col, Th);
+			Prev = P;
+		}
+	};
+
+	const FLinearColor Glass(0.05f, 0.07f, 0.11f, 0.42f);
+	const FLinearColor Rim(0.72f, 0.82f, 0.92f, 0.55f);
+	const FLinearColor Icon(1.f, 1.f, 1.f, 0.95f);
+
+	// left thumb stick
+	const FVector2D StickC(152.f * SX, 566.f * SY);
+	const float StickR = 92.f * SX;
+	FillCircle(StickC, StickR, Glass);
+	RingCircle(StickC, StickR, Rim, 2.5f);
+	FVector2D StickDir(0.f, 0.f);
+	if (GM->UserPlayer)
+	{
+		FVector V = GM->UserPlayer->GetVelocity();
+		V.Z = 0.f;
+		if (V.SizeSquared() > 25.f) { StickDir = FVector2D(V.X, V.Y).GetSafeNormal(); }
+	}
+	const FVector2D KnobC = StickC + StickDir * (StickR * 0.46f);
+	FillCircle(KnobC, 38.f * SX, FLinearColor(0.90f, 0.94f, 1.f, 0.92f));
+	RingCircle(KnobC, 38.f * SX, FLinearColor(1.f, 1.f, 1.f, 0.95f), 2.f);
+
+	// action buttons
+	const float ShootR = 58.f * SX, PassR = 44.f * SX, SprintR = 36.f * SX;
+	const FVector2D ShootC(1148.f * SX, 528.f * SY);
+	const FVector2D PassC(1030.f * SX, 596.f * SY);
+	const FVector2D SprintC(1152.f * SX, 638.f * SY);
+	const bool bSprinting = GM->GetUserStamina() < 0.995f;
+
+	FillCircle(ShootC, ShootR, FLinearColor(0.95f, 0.42f, 0.16f, 0.86f));
+	RingCircle(ShootC, ShootR, FLinearColor(1.f, 0.78f, 0.55f, 0.95f), 3.f);
+	DrawLine(ShootC.X, ShootC.Y - 24.f * SY, ShootC.X - 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
+	DrawLine(ShootC.X, ShootC.Y - 24.f * SY, ShootC.X + 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
+	DrawLine(ShootC.X - 14.f * SX, ShootC.Y + 6.f * SY, ShootC.X + 14.f * SX, ShootC.Y + 6.f * SY, Icon, 5.f);
+
+	FillCircle(PassC, PassR, FLinearColor(0.20f, 0.62f, 0.92f, 0.82f));
+	RingCircle(PassC, PassR, FLinearColor(0.66f, 0.88f, 1.f, 0.95f), 2.5f);
+	for (int32 k = 0; k < 2; ++k)
+	{
+		const float OX = (k == 0 ? -8.f : 8.f) * SX;
+		DrawLine(PassC.X + OX - 7.f * SX, PassC.Y - 11.f * SY, PassC.X + OX + 6.f * SX, PassC.Y, Icon, 4.f);
+		DrawLine(PassC.X + OX + 6.f * SX, PassC.Y, PassC.X + OX - 7.f * SX, PassC.Y + 11.f * SY, Icon, 4.f);
 	}
 
-	// radar, bottom right: 222 px circle centred near (1136, 577) at 1280x720
-	const FVector2D RadarCentre(1136.f * SX, 577.f * SY);
+	FillCircle(SprintC, SprintR, bSprinting ? FLinearColor(0.35f, 0.92f, 0.55f, 0.92f) : FLinearColor(0.16f, 0.20f, 0.26f, 0.80f));
+	RingCircle(SprintC, SprintR, bSprinting ? FLinearColor(0.75f, 1.f, 0.85f, 0.95f) : FLinearColor(0.62f, 0.70f, 0.80f, 0.85f), 2.5f);
+	DrawLine(SprintC.X + 4.f * SX, SprintC.Y - 16.f * SY, SprintC.X - 8.f * SX, SprintC.Y + 2.f * SY, Icon, 4.f);
+	DrawLine(SprintC.X - 8.f * SX, SprintC.Y + 2.f * SY, SprintC.X + 2.f * SX, SprintC.Y + 2.f * SY, Icon, 4.f);
+	DrawLine(SprintC.X + 2.f * SX, SprintC.Y + 2.f * SY, SprintC.X - 6.f * SX, SprintC.Y + 17.f * SY, Icon, 4.f);
+
+	// radar, top right, clear of the thumb cluster: 222 px circle centred near (1136, 577) at 1280x720
+	const FVector2D RadarCentre(1150.f * SX, 168.f * SY);
 	const float RadarRadius = 98.f * SX;
 	// no filled panel: the reference radar is a faint glass ring, not a grey box
 	DrawRect(FLinearColor(0.04f, 0.06f, 0.09f, 0.16f), RadarCentre.X - RadarRadius, RadarCentre.Y - RadarRadius, RadarRadius * 2.f, RadarRadius * 2.f);

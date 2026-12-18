@@ -10,11 +10,11 @@ ARLBall::ARLBall()
 	PrimaryActorTick.bCanEverTick = false;
 	Ball = CreateDefaultSubobject<USphereComponent>(TEXT("Ball"));
 	Ball->InitSphereRadius(11.f);
-	Ball->SetCollisionProfileName(TEXT("PhysicsActor"));
-	Ball->SetSimulatePhysics(true);
+	if (!HasAnyFlags(RF_ClassDefaultObject)) { Ball->SetCollisionProfileName(TEXT("PhysicsActor")); }
+	// physics is enabled in BeginPlay: SetSimulatePhysics during CDO construction trips FBodyInstance::GetSimplePhysicalMaterial (GEngine not initialized) and fails the Android cook
 	Ball->SetLinearDamping(0.25f);
 	Ball->SetAngularDamping(0.4f);
-	Ball->SetMassOverrideInKg(NAME_None, 0.43f, true);
+	// mass override moved to BeginPlay: touching the body instance during CDO construction fails the Android cook
 	RootComponent = Ball;
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
@@ -75,6 +75,7 @@ void ARLBall::BeginPlay()
 	}
 	if (Ball)
 	{
+		Ball->SetMassOverrideInKg(NAME_None, 0.43f, true);
 		Ball->SetSimulatePhysics(true);
 		Ball->SetPhysicsLinearVelocity(FVector::ZeroVector);
 		Ball->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);

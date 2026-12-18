@@ -23,11 +23,11 @@ namespace
 	{
 		UStaticMeshComponent* Comp = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		Comp->SetupAttachment(Parent);
-		if (Mesh) { Comp->SetStaticMesh(Mesh); }
+		if (Mesh && !Owner->HasAnyFlags(RF_ClassDefaultObject)) { Comp->SetStaticMesh(Mesh); }
 		Comp->SetRelativeLocation(Loc);
 		// engine primitives are 100 uu across, so scale is size in cm / 100
 		Comp->SetRelativeScale3D(Size / 100.f);
-		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (!Owner->HasAnyFlags(RF_ClassDefaultObject)) { Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 		Comp->SetCastShadow(true);
 		if (Out) { *Out = Comp; }
 		return Comp;
@@ -90,7 +90,7 @@ ARLCharacter::ARLCharacter()
 	SkeletalBody->SetupAttachment(Cap);
 	SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
 	SkeletalBody->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
-	SkeletalBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (!HasAnyFlags(RF_ClassDefaultObject)) { SkeletalBody->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 	SkeletalBody->SetCastShadow(true);
 	SkeletalBody->SetVisibility(false);
 
