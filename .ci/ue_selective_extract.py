@@ -58,6 +58,11 @@ def main():
         zf = zipfile.ZipFile(zpath)
     except Exception as e:
         print(f"cannot read archive: {e}"); return 4
+    # --denylist mode: take every engine file EXCEPT the plugin directories that
+    # were not selected. An allowlist of prefixes can always miss a directory that
+    # UnrealBuildTool turns out to need (that has now happened twice); a denylist
+    # cannot, because anything not explicitly dropped is kept.
+    denylist = os.environ.get("UE_EXTRACT_MODE", "").lower() == "denylist"
     prefixes = ALWAYS + ANDROID_EXTRA + plugin_dirs(zf)
     # A platform extension plugin (Engine/Platforms/<P>/Plugins/.../<Name>_<Platform>.uplugin)
     # is useless without its parent plugin, and the parent is often not enabled by
@@ -120,8 +125,21 @@ def main():
                     added += 1
                 changed = True
     print(f"plugin dependencies resolved: {added} added, {len(selected)} plugin dirs selected")
-    picked = [i for i in zf.infolist()
-              if not i.filename.endswith("/") and any(i.filename.startswith(p) for p in prefixes)]
+    if denylist:
+        keep_plugins = set()
+        for p in prefixes:
+            if p.startswith("Engine/Plugins/"):
+                keep_plugins.add(p)
+        def wanted(fn):
+            if fn.endswith("/"):
+                return False
+            if not fn.startswith("Engine/Plugins/"):
+                return True
+            return any(fn.startswith(k) for k in keep_plugins)
+        picked = [i for i in zf.infolist() if wanted(i.filename)]
+    else:
+        picked = [i for i in zf.infolist()
+                  if not i.filename.endswith("/") and any(i.filename.startswith(p) for p in prefixes)]
     total = sum(i.file_size for i in picked)
     print(f"prefixes: {len(prefixes)} (of which {len(prefixes)-len(ALWAYS)-len(ANDROID_EXTRA)} default-enabled plugin dirs)")
     print(f"selected {len(picked)} entries, {total/2**30:.2f} GiB unpacked")
@@ -133,9 +151,19 @@ def main():
         return 0
     os.makedirs(dest, exist_ok=True)
     free = shutil.disk_usage(dest).free
-    need = total * 1.1 + min_free
+    # Space accounting in exact bytes. The archive is still on disk while we
+    # extract, so the real constraint is the peak: archive + extracted must fit
+    # on the volume. The reserve covers transient overhead, not the archive.
+    need = int(total * 1.05) + min_free
+    du = shutil.disk_usage(dest)
+    peak = (du.total - du.free) + total
+    print(f"bytes: extracted={total} free={free} total_volume={du.total} "
+          f"projected_peak={peak} need_free_now={need}")
     if free < need:
-        print(f"not enough space: need {need/2**30:.1f} GiB, have {free/2**30:.1f} GiB")
+        print(f"not enough space now: need {need/2**30:.2f} GiB free, have {free/2**30:.2f} GiB")
+        return 3
+    if peak > int(du.total * 0.95):
+        print(f"projected peak {peak/2**30:.2f} GiB exceeds 95% of the volume {du.total/2**30:.2f} GiB")
         return 3
     t0 = time.time(); written = 0
     for n, info in enumerate(picked, 1):
