@@ -1048,11 +1048,22 @@ func _restart(p: Vector3, team: int, msg: String) -> void:
 	if mode == "play":
 		controlled = _nearest_actor(0, ball_pos)
 
+## Broadcast camera, set to the measured reference framing
+## (docs/rematch-build-spec.md): player body 27.78% of screen height
+## (P05-P95 23.33-31.94), body centre 43.67% horizontally
+## (P05-P95 41.56-46.02). Verified in engine by tools/cam_check.gd:
+## head y 44.73%, feet y 73.21%, body 28.48%, centre x 43.85% at 1280x720.
+const CAM_HFOV := 90.0     ## horizontal field of view at 16:9
+const CAM_ARM := 5.05      ## metres behind the player
+const CAM_HEIGHT := 2.70   ## metres above the pitch
+const CAM_PITCH := 13.5    ## degrees down from horizontal
+const CAM_SIDE := 0.63     ## metres to the player's right (body sits left of centre)
+
 func _update_camera(delta: float) -> void:
 	if cam == null:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var portrait := vp.y >= vp.x
+	var aspect: float = maxf(vp.x, 1.0) / maxf(vp.y, 1.0)
 	var anchor: Vector3 = ball_pos
 	var heading := Vector3(dirs[0], 0, 0)
 	var focus: Actor = null
@@ -1070,15 +1081,12 @@ func _update_camera(delta: float) -> void:
 	to_ball.y = 0
 	if to_ball.length() > 0.1:
 		heading = (heading * 0.65 + to_ball.normalized() * 0.35).normalized()
-	var back := 2.6 if not portrait else 4.2
-	var height := (1.45 + orbit_pitch * 2.2) if not portrait else (2.2 + orbit_pitch * 2.2)
 	heading = heading.rotated(Vector3.UP, orbit_yaw)
-	var side := Vector3(-heading.z, 0, heading.x) * 0.95
-	var desired := anchor - heading * back + Vector3(0, height, 0) + side
+	var side := Vector3(-heading.z, 0, heading.x) * CAM_SIDE
+	var desired := anchor - heading * CAM_ARM + Vector3(0, CAM_HEIGHT, 0) + side
 	cam.position = cam.position.lerp(desired, clampf(delta * 3.2, 0.0, 1.0))
-	var look := anchor + heading * 7.0 + Vector3(0, 1.42, 0) + side * 0.35
-	if focus == null:
-		look = ball_pos + heading * 5.0 + Vector3(0, 1.0, 0)
+	var pitch := deg_to_rad(CAM_PITCH)
+	var look_dir := Vector3(heading.x * cos(pitch), -sin(pitch), heading.z * cos(pitch))
 	if state == "goal" and goal_cut > 0.0:
 		var gx: float = dirs[0] * (PX - 1.2)
 		var gz := signf(ball_pos.z) * 0.5
@@ -1090,9 +1098,9 @@ func _update_camera(delta: float) -> void:
 		cam.fov = 78.0
 		_hide_near_camera()
 		return
-	if cam.position.distance_to(look) > 0.8:
-		cam.look_at(look)
-	cam.fov = 65.0 if not portrait else 70.0
+	if cam.position.distance_to(cam.position + look_dir) > 0.01:
+		cam.look_at(cam.position + look_dir, Vector3.UP)
+	cam.fov = 2.0 * rad_to_deg(atan(tan(deg_to_rad(CAM_HFOV * 0.5)) / aspect))
 	_hide_near_camera()
 
 ## Nothing should fill the lens: a player standing between the camera and the
