@@ -64,13 +64,20 @@ jobs:
           path: game
           fetch-depth: 1
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mohamedelsayed-dev/coach26
+          ref: 191c1c6dd8122748e54832d561234983eb0d438c
+          path: ci
+          fetch-depth: 1
+          persist-credentials: false
       - name: extract cook subset
         run: |
-          python3 game/.ci/ue_selective_extract.py /tmp/ue.zip "$HOME/ue" --min-free-gib 12
+          python3 ci/.ci/ue_selective_extract.py /tmp/ue.zip "$HOME/ue" --min-free-gib 12
           rm -f /tmp/ue.zip
           du -sh "$HOME/ue"; df -h /
       - name: project settings
-        run: python3 game/.ci/patch_project.py game/ue5
+        run: python3 ci/.ci/patch_project.py game/ue5
       - name: editor build
         timeout-minutes: 50
         run: |
