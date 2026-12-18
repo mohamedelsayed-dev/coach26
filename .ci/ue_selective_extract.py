@@ -82,6 +82,44 @@ def main():
                 break
     if ext_parents:
         print(f"platform extension parents resolved: {len(ext_parents)}")
+
+    # Plugins declare dependencies in their .uplugin "Plugins" array, and those
+    # dependencies are often not enabled by default, so the filter above drops
+    # them and UnrealBuildTool stops with "Unable to find plugin X". Walk the
+    # dependency graph from what is already selected until nothing new appears.
+    name_to_dir, deps = {}, {}
+    for info in zf.infolist():
+        fn = info.filename
+        if not fn.endswith(".uplugin") or not fn.startswith("Engine/"):
+            continue
+        pname = fn.rsplit("/", 1)[-1][:-len(".uplugin")]
+        name_to_dir.setdefault(pname, fn.rsplit("/", 1)[0] + "/")
+        try:
+            with zf.open(info) as fh:
+                data = json.loads(fh.read().decode("utf-8-sig"))
+        except Exception:
+            continue
+        wanted = []
+        for d in data.get("Plugins", []) or []:
+            if isinstance(d, dict) and d.get("Enabled") is not False and d.get("Name"):
+                wanted.append(d["Name"])
+        deps[pname] = wanted
+    selected = set(p.rstrip("/").rsplit("/", 1)[-1] for p in prefixes if p.startswith("Engine/Plugins"))
+    added = 0
+    changed = True
+    while changed:
+        changed = False
+        for pname in list(selected):
+            for dep in deps.get(pname, []):
+                if dep in selected or dep not in name_to_dir:
+                    continue
+                selected.add(dep)
+                d = name_to_dir[dep]
+                if d not in prefixes:
+                    prefixes.append(d)
+                    added += 1
+                changed = True
+    print(f"plugin dependencies resolved: {added} added, {len(selected)} plugin dirs selected")
     picked = [i for i in zf.infolist()
               if not i.filename.endswith("/") and any(i.filename.startswith(p) for p in prefixes)]
     total = sum(i.file_size for i in picked)
