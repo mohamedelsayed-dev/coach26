@@ -107,7 +107,7 @@ void ARLGameMode::BeginPlay()
 	{
 		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 		{
-			PC->SetViewTargetWithBlend(UserPlayer, 0.f);
+			if (!FParse::Param(FCommandLine::Get(), TEXT("facecloseup"))) { PC->SetViewTargetWithBlend(UserPlayer, 0.f); }
 		}
 	}
 }
