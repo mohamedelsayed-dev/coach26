@@ -116,7 +116,7 @@ void ARLCharacter::BeginPlay()
 	{
 		bSoldier = true;
 		SkeletalBody->SetRelativeLocation(FVector::ZeroVector);
-		SkeletalBody->SetRelativeScale3D(FVector(0.01f));
+		SkeletalBody->SetRelativeScale3D(FVector(1.f));
 		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierIdle.SoldierIdle"));
 		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierWalk.SoldierWalk"));
 		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierRun.SoldierRun"));
@@ -175,10 +175,12 @@ void ARLCharacter::BeginPlay()
 	if (bMhBody) { BuildKit(); }
 	if (bSoldier)
 	{
-		for (UStaticMeshComponent* Part : { TorsoMesh, ChestMesh, HipsMesh, NeckMesh, HeadMesh, HairMesh, ShortsMesh,
-			LegLMesh, LegRMesh, SockLMesh, SockRMesh, BootLMesh, BootRMesh, ArmLMesh, ArmRMesh, ForearmLMesh, ForearmRMesh, HandLMesh, HandRMesh })
+		// the soldier mesh carries all its own geometry, so every primitive shell goes away
+		TArray<UStaticMeshComponent*> Statics;
+		GetComponents<UStaticMeshComponent>(Statics);
+		for (UStaticMeshComponent* Part : Statics)
 		{
-			if (Part) { Part->SetVisibility(false); }
+			if (Part) { Part->DestroyComponent(); }
 		}
 	}
 	if (bMhBody)
@@ -277,7 +279,9 @@ void ARLCharacter::BuildKit()
 
 void ARLCharacter::ApplyTeamColour()
 {
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SoldierKit.M_SoldierKit"));
+	if (!Base) { Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit")); }
+	if (Base) { UE_LOG(LogTemp, Warning, TEXT("KITBASE %s"), *Base->GetName()); }
 	if (!Base) { Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")); }
 	if (!Base) { return; }
 
@@ -289,7 +293,7 @@ void ARLCharacter::ApplyTeamColour()
 		Comp->SetMaterial(0, Mid);
 	};
 
-	const FLinearColor Kit = (Team == 0) ? FLinearColor(0.95f, 0.32f, 0.10f) : FLinearColor(0.05f, 0.50f, 0.88f);
+	const FLinearColor Kit = (Team == 0) ? FLinearColor(2.40f, 0.75f, 0.18f) : FLinearColor(0.16f, 1.15f, 2.40f);
 	const FLinearColor Shorts = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.93f, 0.95f, 0.98f);
 	const FLinearColor Sock = (Team == 0) ? FLinearColor(0.09f, 0.08f, 0.12f) : FLinearColor(0.05f, 0.28f, 0.50f);
 	// per-player variety so ten players do not look cloned
