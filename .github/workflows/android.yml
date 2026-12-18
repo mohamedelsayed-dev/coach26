@@ -1,0 +1,132 @@
+name: Build Android APK
+
+## Produces an installable APK on GitHub's free public-repo runners: no local
+## Android SDK, no Mac, no rented machine, no Play account.
+##   - every push to main and every manual run uploads build/coach26.apk as a
+##     workflow artifact you can download from the run page;
+##   - pushing a tag v* also attaches the APK to that GitHub release.
+## Signing: if the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets
+## exist, the APK is release-signed with that keystore; otherwise it is signed
+## with a throwaway debug key generated inside the run, which installs fine by
+## side-loading but cannot be updated over the top of a differently signed build.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+  ANDROID_PACKAGE: com.mohamed.coach26
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Install Godot and Android export templates
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 0755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          curl -sSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          cp -r /tmp/tpl/templates/. "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          godot --version
+
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p .signing
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "${KEYSTORE_BASE64}" | base64 -d > .signing/release.keystore
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Release keystore decoded from secrets."
+          else
+            keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+              -keystore .signing/debug.keystore -storepass android -validity 9999 \
+              -deststoretype pkcs12 -dname "CN=Android Debug,O=Android,C=US"
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "No release keystore in secrets: signing with a debug key generated in this run."
+          fi
+
+      - name: Point Godot at the SDK and the signing key
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/.signing/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/shutdown_adb_on_exit = true
+          EOF
+
+      - name: Import project
+        run: godot --headless --path . --import || true
+
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/.signing/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: coach26
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
+            godot --headless --path . --export-release "Android" build/coach26.apk
+          else
+            godot --headless --path . --export-debug "Android" build/coach26.apk
+          fi
+          ls -la build/
+
+      - name: Verify the APK is signed and well formed
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | head -1)
+          "$APKSIGNER" verify --verbose --print-certs build/coach26.apk
+          "$ANDROID_SDK_ROOT"/build-tools/*/aapt dump badging build/coach26.apk | head -3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coach26-apk
+          path: build/coach26.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || \
+            gh release create "${GITHUB_REF_NAME}" --title "Coach 26 ${GITHUB_REF_NAME}" --notes "Android build"
+          gh release upload "${GITHUB_REF_NAME}" build/coach26.apk --clobber
