@@ -1,0 +1,43 @@
+name: toolchain-probe
+on: [push, workflow_dispatch]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo apt-get clean || true
+          df -h /
+      - name: jdk17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jdk-headless unzip
+          java -version 2>&1 | head -2
+          df -h / | tail -1
+      - name: android cmdline tools
+        run: |
+          mkdir -p "$HOME/android-sdk/cmdline-tools"
+          cd /tmp
+          time curl -sSL -o cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          ls -l cmdline.zip
+          unzip -q cmdline.zip -d "$HOME/android-sdk/cmdline-tools"
+          mv "$HOME/android-sdk/cmdline-tools/cmdline-tools" "$HOME/android-sdk/cmdline-tools/latest"
+          yes | "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/android-sdk" --licenses > /dev/null
+          df -h / | tail -1
+      - name: ndk download and extract measured
+        run: |
+          cd /tmp
+          time curl -sSL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
+          ls -l ndk.zip
+          time unzip -q ndk.zip -d "$HOME/android-sdk/ndk-tmp"
+          df -h / | tail -1
+      - name: network throughput 2GB
+        run: |
+          time curl -sS -o /dev/null "https://speed.cloudflare.com/__down?bytes=2000000000"
+      - name: machine
+        run: |
+          nproc
+          free -g
+          df -h /
