@@ -155,11 +155,20 @@ void ARLPitch::AddCrowdInstance(float X, float Y, float Z, int32 Hash)
 	// mostly dark clothing with occasional colour pops, like a real stand
 	static const int32 Weighted[20] = { 0, 1, 2, 9, 0, 1, 3, 4, 2, 0, 1, 5, 6, 9, 0, 7, 2, 1, 8, 3 };
 	const int32 G = Weighted[(Hash >> 3) % 20] % CrowdGroups.Num();
-	const float S = 0.92f + 0.16f * (float)((Hash / 7) % 5) / 4.f;
+	const float S = 0.80f + 0.40f * (float)((Hash / 7) % 5) / 4.f;
+	const float ZJ = (float)((Hash / 11) % 8);
 	const FTransform T(FRotator(0.f, (float)(Hash % 360), 0.f),
-		FVector(X, Y, Z + (float)((Hash / 11) % 8)),
+		FVector(X, Y, Z + ZJ),
 		FVector(0.30f * S, 0.30f * S, 0.36f * S));
 	CrowdGroups[G]->AddInstance(T);
+	// dark head above the shoulders so each figure reads as a person, not a pixel
+	if (CrowdHeadGroup)
+	{
+		const FTransform Hd(FRotator(0.f, (float)((Hash / 5) % 360), 0.f),
+			FVector(X, Y, Z + ZJ + 25.f * S),
+			FVector(0.17f * S, 0.17f * S, 0.18f * S));
+		CrowdHeadGroup->AddInstance(Hd);
+	}
 }
 
 void ARLPitch::AddStands()
@@ -175,6 +184,8 @@ void ARLPitch::AddStands()
 		FLinearColor(0.09f, 0.22f, 0.26f), FLinearColor(0.42f, 0.37f, 0.13f),
 		FLinearColor(0.20f, 0.16f, 0.30f), FLinearColor(0.26f, 0.27f, 0.29f) };
 	for (int32 i = 0; i < 10; ++i) { MakeCrowdGroup(Palette[i]); }
+	CrowdHeadGroup = MakeCrowdGroup(FLinearColor(0.07f, 0.06f, 0.06f));
+	if (CrowdHeadGroup) { CrowdGroups.Remove(CrowdHeadGroup); }
 
 	const int32 Tiers = 10;
 	const float TierRise = 70.f;

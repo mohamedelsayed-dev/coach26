@@ -24,6 +24,7 @@ private:
 	UMaterialInterface* BaseMat = nullptr;
 	TArray<UMaterialInterface*> ColourMats;
 	UPROPERTY() TArray<UInstancedStaticMeshComponent*> CrowdGroups;
+	UPROPERTY() UInstancedStaticMeshComponent* CrowdHeadGroup = nullptr;
 
 	UMaterialInterface* MatFor(const FLinearColor& Colour);
 	UStaticMeshComponent* AddBox(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bCollide, bool bVisible);
