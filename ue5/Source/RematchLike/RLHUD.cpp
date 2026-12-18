@@ -138,7 +138,7 @@ void ARLHUD::DrawHUD()
 	DrawButton(TackleC, TackleR, PlateBlue, IcoTackle, 1.f, 0.92f);
 
 	// radar, top right, clear of the thumb cluster: 222 px circle centred near (1136, 577) at 1280x720
-	const FVector2D RadarCentre(1181.f * SX, 99.f * SY);
+	const FVector2D RadarCentre(1181.f * SX, 152.f * SY);
 	const float RadarRadius = 59.f * SX;
 	// supplied dotless radar art; the real ten positions are drawn on top below
 	FillCircle(RadarCentre, RadarRadius, FLinearColor(0.03f, 0.05f, 0.08f, 0.93f));
