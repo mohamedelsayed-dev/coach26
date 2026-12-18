@@ -34,6 +34,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* ArmRMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HeadMesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* HairMesh;
+	UPROPERTY() TArray<UStaticMeshComponent*> HeadParts;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) USkeletalMeshComponent* SkeletalBody;
 	UPROPERTY() UAnimSequence* AnimIdle = nullptr;
 	UPROPERTY() UAnimSequence* AnimWalk = nullptr;

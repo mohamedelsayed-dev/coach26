@@ -109,7 +109,7 @@ void ARLCharacter::BeginPlay()
 	Super::BeginPlay();
 	if (!SkeletalBody) { return; }
 	// prefer a real MetaHuman body from the engine's MetaHuman plugin content, fall back to the mannequin
-	USkeletalMesh* Soldier = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/vanguard_Mesh.vanguard_Mesh"));
+	USkeletalMesh* Soldier = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 	USkeletalMesh* MhBody = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"));
 	USkeletalMesh* SkelMesh = Soldier ? Soldier : (MhBody ? MhBody : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin")));
 	if (Soldier)
@@ -117,12 +117,39 @@ void ARLCharacter::BeginPlay()
 		bSoldier = true;
 		{ const FBoxSphereBounds B = SkelMesh->GetBounds(); const float LowestZ = B.Origin.Z - B.BoxExtent.Z; const float CapH = GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, -CapH - LowestZ)); UE_LOG(LogTemp, Warning, TEXT("FEET lowest=%.1f capH=%.1f"), LowestZ, CapH); } SkeletalBody->SetCastShadow(true);
 		SkeletalBody->SetRelativeScale3D(FVector(1.f));
-		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierIdle.SoldierIdle"));
-		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierWalk.SoldierWalk"));
-		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Soldier/SkeletalMeshes/SoldierRun.SoldierRun"));
+		AnimIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonIdle.ThirdPersonIdle"));
+		AnimWalk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonWalk.ThirdPersonWalk"));
+		AnimRun = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Mannequin/Animations/ThirdPersonRun.ThirdPersonRun"));
 	}
 	if (!SkelMesh) { return; }
 	SkeletalBody->SetSkeletalMesh(SkelMesh);
+	// hair and eyes so the head reads as a person at broadcast distance
+	if (bSoldier)
+	{
+		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		UMaterialInterface* KitBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Kit.M_Kit"));
+		if (Sphere && KitBase)
+		{
+			auto MakeHeadPart = [&](const TCHAR* Name, const FVector& Offset, const FVector& Scale, const FLinearColor& Colour)
+			{
+				UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, Name);
+				Part->SetStaticMesh(Sphere);
+				Part->SetupAttachment(SkeletalBody, TEXT("head"));
+				Part->RegisterComponent();
+				Part->SetRelativeLocation(Offset);
+				Part->SetRelativeScale3D(Scale);
+				Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Part->SetCastShadow(false);
+				UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(KitBase, this);
+				MID->SetVectorParameterValue(TEXT("Color"), Colour);
+				Part->SetMaterial(0, MID);
+				HeadParts.Add(Part);
+			};
+			MakeHeadPart(TEXT("Hair"), FVector(-2.f, 0.f, 13.f), FVector(0.26f, 0.24f, 0.14f), FLinearColor(0.05f, 0.04f, 0.035f));
+			MakeHeadPart(TEXT("EyeL"), FVector(9.f, -4.5f, 6.f), FVector(0.035f), FLinearColor(0.02f, 0.02f, 0.03f));
+			MakeHeadPart(TEXT("EyeR"), FVector(9.f, 4.5f, 6.f), FVector(0.035f), FLinearColor(0.02f, 0.02f, 0.03f));
+		}
+	}
 	if (MhBody && !bSoldier)
 	{
 		SkeletalBody->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
