@@ -86,8 +86,41 @@ func _ready() -> void:
 	_build_teams()
 	_build_ball()
 	_build_hud()
+	_build_audio()
 	_kickoff(0)
 	_update_camera(1.0)
+
+## Procedural audio set: continuous crowd bed plus one-shots, all generated
+## offline as WAV so nothing is fetched at runtime (docs/rematch-build-spec.md 6).
+var amb: AudioStreamPlayer
+var sfx := {}
+
+func _build_audio() -> void:
+	amb = AudioStreamPlayer.new()
+	var crowd := load("res://assets/audio/crowd_ambience.wav") as AudioStreamWAV
+	if crowd != null:
+		crowd = crowd.duplicate() as AudioStreamWAV
+		crowd.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		crowd.loop_begin = 0
+		crowd.loop_end = int(crowd.get_length() * float(crowd.mix_rate))
+		amb.stream = crowd
+	amb.volume_db = -13.0
+	add_child(amb)
+	amb.play()
+	for n in ["whistle", "kick", "roar", "net"]:
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://assets/audio/%s.wav" % n)
+		p.volume_db = -6.0
+		add_child(p)
+		sfx[n] = p
+
+func _sfx(n: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	var p: AudioStreamPlayer = sfx.get(n)
+	if p == null:
+		return
+	p.volume_db = -6.0 + db
+	p.pitch_scale = pitch
+	p.play()
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -653,6 +686,7 @@ func _kickoff(team: int) -> void:
 		a.home_pos = a.pos
 	controlled = null
 	state = "kickoff"
+	_sfx("whistle", -4.0)
 	timer = 1.4
 	_show_msg("انطلاق المباراة" if game_min < 1.0 else "ضربة بداية")
 
@@ -911,6 +945,7 @@ func _pass(a: Actor, m: Actor) -> void:
 	kick_time = clock_t
 	a.kick_t = 0.0
 	dbg["pass"] += 1
+	_sfx("kick", -7.0, randf_range(0.94, 1.06))
 
 func _shoot(a: Actor, power: float = 1.0) -> void:
 	var d: float = dirs[a.team]
@@ -933,6 +968,7 @@ func _shoot(a: Actor, power: float = 1.0) -> void:
 	kick_time = clock_t
 	a.kick_t = 0.0
 	dbg["shot"] += 1
+	_sfx("kick", -1.0, randf_range(0.84, 0.94))
 	a.facing = dir
 
 func _update_ball(delta: float) -> void:
@@ -1024,6 +1060,8 @@ func _check_ball_events() -> void:
 			timer = 5.0
 			goal_cut = 3.4
 			_show_msg("جووول! " + Data.club_name(team_ids[scoring]))
+			_sfx("net", -2.0)
+			_sfx("roar", -1.0)
 			dbg["goal"] = int(dbg.get("goal", 0)) + 1
 			if kicker != null and kicker == my_actor and scoring == 0:
 				my_goals += 1
