@@ -1,0 +1,133 @@
+# render-probe: one 640x360 frame from the real engine, on a CPU-only runner.
+#
+# Dispatch only, and deliberately separate from integrated-public: a red behaviour test must never
+# be able to block a frame again. It does not call run_build_stages.sh and it runs no automation
+# tests. It clones, applies the stack from secrets, installs mesa-vulkan-drivers so lavapipe
+# exists, extracts the engine, builds the editor module, then calls phase3_render_probe.sh.
+#
+# The gate is validate_render_frame.py, unchanged: exit 0, a log naming a real RHI and not NullRHI,
+# a valid PNG at 640x360, and an image that is not blank. A file that exists is not a pass, and a
+# log line alone is not a pass.
+#
+# NOT YET EXECUTED: the first run is the test.
+# dispatch-stamp: stack v26 (checkpoints 11 and 12), lavapipe installed, no behaviour tests.
+name: render-probe
+'on':
+  workflow_dispatch: null
+permissions:
+  contents: read
+concurrency:
+  group: render-probe
+  cancel-in-progress: false
+env:
+  UE_ROOT: /home/runner/ue
+  WORK: /home/runner/proj
+  PROJECT: /home/runner/proj/ue5/RematchLike.uproject
+  OUT: /home/runner/smoke
+  UE_SKIP_PREFIXES: Engine/Documentation Engine/Extras Engine/DerivedDataCache Engine/Intermediate Engine/Saved Engine/Samples Engine/Content/Movies Templates Samples FeaturePacks
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - name: instance disk check
+      run: "set -uo pipefail\nread -r total avail <<<\"$(df -B1 --output=size,avail / | tail -1)\"\necho \"root total ${total} bytes, avail ${avail} bytes\"\nawk -v t=\"$total\" -v a=\"$avail\" 'BEGIN{printf \"root total %.2f GiB, avail %.2f GiB\\n\", t/1073741824, a/1073741824}'\nif [ \"$total\" -lt 120000000000 ]; then\n  echo \"::error::small instance: root total ${total} bytes (avail ${avail}) is under 120 GB, the engine cannot fit here; rerun for a large instance\"\n  exit 1\nfi\necho \"large instance: proceeding\"\n"
+    - name: rebuild the stack from secrets
+      env:
+        CI_STACK_0: ${{ secrets.CI_STACK_0 }}
+        CI_STACK_1: ${{ secrets.CI_STACK_1 }}
+        CI_STACK_2: ${{ secrets.CI_STACK_2 }}
+        CI_STACK_3: ${{ secrets.CI_STACK_3 }}
+        CI_STACK_4: ${{ secrets.CI_STACK_4 }}
+        CI_STACK_5: ${{ secrets.CI_STACK_5 }}
+        CI_STACK_6: ${{ secrets.CI_STACK_6 }}
+      run: "set -euo pipefail\nmkdir -p \"$OUT/manifest\" \"$RUNNER_TEMP/stack\"\nfor i in 0 1 2 3 4 5 6; do\n  name=\"CI_STACK_$i\"\n  printf '%s' \"${!name}\" >> \"$RUNNER_TEMP/stack/ci.b64\"\ndone\nbase64 -d \"$RUNNER_TEMP/stack/ci.b64\" > \"$RUNNER_TEMP/stack/ci.tar.gz\"\nrm -f \"$RUNNER_TEMP/stack/ci.b64\"\ntar -xzf \"$RUNNER_TEMP/stack/ci.tar.gz\" -C \"$RUNNER_TEMP\"\ncp -r \"$RUNNER_TEMP/ci\" \"$GITHUB_WORKSPACE/ci-tools\"\nrm -rf \"$RUNNER_TEMP/stack\" \"$RUNNER_TEMP/ci\"\necho \"stack restored: $(ls \"$GITHUB_WORKSPACE\"/ci-tools | wc -l) entries, $(ls \"$GITHUB_WORKSPACE\"/ci-tools/stack | wc -l) patches\"\n"
+    - name: free runner disk
+      run: 'set -uo pipefail
+
+        echo "root avail before: $(df -B1 --output=avail,target / | tail -1)"
+
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+
+        sudo apt-get clean || true
+
+        echo "root avail after: $(df -B1 --output=avail,target / | tail -1)"
+
+        df -h /
+
+        '
+    - name: archive size table and reduced plan
+      env:
+        UE_ZIP_URL: ${{ secrets.UE_ZIP_URL }}
+      run: "set -euo pipefail\ntest -n \"$UE_ZIP_URL\" || { echo \"::error::UE_ZIP_URL secret is not set\"; exit 1; }\numask 077\nprintf 'url = \"%s\"\\n' \"$UE_ZIP_URL\" > \"$RUNNER_TEMP/ue.curlrc\"\npython3 - \"$GITHUB_WORKSPACE/ci-tools\" \"$RUNNER_TEMP/ue.curlrc\" \"$UE_SKIP_PREFIXES\" \\\n  \"$GITHUB_WORKSPACE/ci-tools/plan-pre.json\" \"$OUT/manifest/tree-choice.txt\" > \"$OUT/archive-table.txt\" <<'PY'\nimport collections, json, os, re, sys, zipfile\nsys.path.insert(0, sys.argv[1])\nimport ue_stream_extract3 as u\n\nurl = re.search(r'url\\s*=\\s*\"(.*)\"', open(sys.argv[2]).read()).group(1)\nskip = [p for p in sys.argv[3].split() if p]\nzf = zipfile.ZipFile(u.RangeReader(url, chunk=32 * 1024 * 1024))\ntot, cnt = collections.Counter(), collections.Counter()\nneed = kept = 0\ntotal = 0\nfor i in zf.infolist():\n    if i.filename.endswith('/'):\n        continue\n    total += i.file_size\n    parts = i.filename.split('/')\n    key = '/'.join(parts[:2]) if len(parts) > 1 else parts[0]\n    tot[key] += i.file_size\n    cnt[key] += 1\n    if any(i.filename.startswith(p) for p in skip):\n        continue\n    need += i.file_size\n    kept += 1\nfor k, v in tot.most_common(60):\n    print(f'{v / 2**30:9.2f} GiB  {cnt[k]:7d}  {k}')\nif total < 40000000000:\n    print(f'archive total {total} bytes ({total / 2**30:.2f} GiB), {sum(cnt.values())} members, {len(tot)} groups')\n    print('::error::this archive is not the Unreal engine (under 40 GB); refusing to plan around it')\n    sys.exit(1)\nprint(f'archive total {total} bytes ({total / 2**30:.2f} GiB), {sum(cnt.values())} members, {len(tot)} groups')\nprint(f'reduced need {need} bytes ({need / 2**30:.2f} GiB), keeping {kept} members, skipping prefixes: {\" \".join(skip)}')\nimport shutil\nmargin = 8589934592\navail = shutil.disk_usage('/').free\nfull_need = total + 4200000000 + 3000000000\nred_need = need + 4200000000 + 3000000000\nchoice = 'full' if (avail - full_need) >= margin else 'reduced'\nengine = total if choice == 'full' else need\nprint(f'tree choice: {choice} (avail {avail} bytes, full needs {full_need}, reduced needs {red_need}, margin {margin})')\nplan = {\"margin_bytes\": margin, \"stages\": [\n    {\"name\": \"engine\", \"path\": \"/home/runner/ue\", \"bytes\": engine},\n    {\"name\": \"android\", \"path\": \"/home/runner/android-sdk\", \"bytes\": 4200000000},\n    {\"name\": \"project\", \"path\": \"/home/runner/proj\", \"bytes\": 3000000000}]}\njson.dump(plan, open(sys.argv[4], 'w'), indent=2)\nopen(sys.argv[5], 'w').write(choice + '\\n')\nPY\nrm -f \"$RUNNER_TEMP/ue.curlrc\"\ntail -3 \"$OUT/archive-table.txt\"\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/check_disk.py --plan ci-tools/plan-pre.json --json | tee \"$OUT/manifest/disk-pre.json\"\npython3 - <<'PY'\nimport json\nt = open('/home/runner/smoke/archive-table.txt').read()\nreduced = [l for l in t.splitlines() if l.startswith('reduced need')][-1]\njson.dump({\"tree_choice\": open('/home/runner/smoke/manifest/tree-choice.txt').read().strip(),\n           \"skip_prefixes\": __import__('os').environ['UE_SKIP_PREFIXES'].split(),\n           \"measured\": reduced,\n           \"archive_total_line\": [l for l in t.splitlines() if l.startswith('archive total')][-1]},\n          open('/home/runner/smoke/manifest/engine-plan.json', 'w'), indent=2)\nPY\n"
+    - name: clone the public baseline
+      run: "set -euo pipefail\ngit clone --depth 1 --branch characters https://github.com/mohamedelsayed-dev/coach26.git \"$WORK\"\ncd \"$WORK\"\nhead=$(git rev-parse HEAD)\necho \"cloned HEAD $head\"\nif [ \"$head\" != \"80b7a15c2116b595b09f949d425834c4cdb1431e\" ]; then\n  echo \"::error::baseline moved: characters is $head, the stack was cut against 80b7a15c2116b595b09f949d425834c4cdb1431e\"\n  exit 1\nfi\ngit rev-parse HEAD | tee \"$OUT/manifest/base-commit.txt\"\n"
+    - name: apply the stack quietly
+      run: "set -uo pipefail\ncd \"$WORK\"\nn=0\nfor p in \"$GITHUB_WORKSPACE\"/ci-tools/stack/*.patch; do\n  n=$((n + 1))\n  base=$(basename \"$p\")\n  if out=$(git apply \"$p\" 2>&1); then\n    echo \"applied patch $n\"\n  else\n    echo \"::error::patch $n did not apply: $base\"\n    echo \"::error::git said: $(echo \"$out\" | head -3 | tr '\\n' ' ')\"\n    echo \"--- git output ---\"\n    echo \"$out\" | head -20\n    exit 2\n  fi\ndone\necho \"patches applied: $n\"\ngit status --porcelain | wc -l | tee \"$OUT/manifest/changed-files.txt\"\n"
+    - name: extract the engine
+      env:
+        UE_ZIP_URL: ${{ secrets.UE_ZIP_URL }}
+      run: "set -euo pipefail\ntest -n \"$UE_ZIP_URL\" || { echo \"::error::UE_ZIP_URL secret is not set\"; exit 1; }\numask 077\nprintf 'url = \"%s\"\\n' \"$UE_ZIP_URL\" > \"$RUNNER_TEMP/ue.curlrc\"\nskip_args=()\ntree=$(cat \"$OUT/manifest/tree-choice.txt\")\necho \"tree: $tree\"\nif [ \"$tree\" != \"full\" ]; then\n  for p in $UE_SKIP_PREFIXES; do skip_args+=(--skip-prefix \"$p\"); done\n  echo \"reduced tree: omitting $UE_SKIP_PREFIXES\"\nfi\nrc=0\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/ue_stream_extract3.py --url-file \"$RUNNER_TEMP/ue.curlrc\" \"$UE_ROOT\" \\\n    --min-free-gib 10 \"${skip_args[@]}\" --report \"$OUT/manifest/extract.json\" 2>&1 | tee \"$OUT/extract.log\" || rc=$?\necho \"extract exit: $rc\"\nif [ \"$rc\" -ne 0 ]; then\n  echo \"engine extract failed with exit $rc\"\n  grep -E '^(FAILED members|REFUSED unsafe members|not enough space|archive bytes|members:)' \"$OUT/extract.log\" || true\n  awk '/^(FAILED members|REFUSED unsafe members):/ {print; n=0; inb=1; next} inb && /^  / {if (n<20) print; n++; next} {inb=0}' \"$OUT/extract.log\" || true\n  rm -f \"$RUNNER_TEMP/ue.curlrc\"\n  exit \"$rc\"\nfi\nrm -f \"$RUNNER_TEMP/ue.curlrc\"\ndu -sb \"$UE_ROOT\" | tee \"$OUT/manifest/engine-bytes.txt\"\necho \"--- reduced tree must prove itself: ispc, clang, ld.lld executable and runnable ---\"\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/ue_stream_extract3.py --verify-only \"$UE_ROOT\" \\\n  --report \"$OUT/manifest/tools.txt\" | tee \"$OUT/tools.log\"\necho \"reduced engine tool gate: PASS\"\n"
+    - name: install a software vulkan device (lavapipe)
+      run: 'set -uo pipefail
+
+        echo "=== the runner has no GPU; lavapipe is the software Vulkan device ===
+
+        "
+
+        sudo apt-get update -qq
+
+        sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 vulkan-tools
+
+        echo "--- icd files ---"
+
+        ls -l /usr/share/vulkan/icd.d 2>&1 || true
+
+        echo "--- vulkan devices ---"
+
+        vulkaninfo --summary 2>&1 | head -40 || true
+
+        echo "LAVAPIPE_INSTALL_DONE"
+
+        '
+    - name: build the editor module
+      run: 'set -uo pipefail
+
+        cd "$WORK"
+
+        echo "=== a C++ project with no compiled module cannot be opened by UnrealEditor-Cmd ===
+
+        "
+
+        OUT="$OUT" UE_ROOT="$UE_ROOT" PROJECT="$PROJECT" bash ue5/tools/build_editor.sh
+
+        rc=$?
+
+        echo "build_editor exit: $rc"
+
+        if [ "$rc" -ne 0 ]; then echo "::error::the editor module did not build (rc=$rc)"; exit "$rc"; fi
+
+        '
+    - name: render one frame
+      run: "set -uo pipefail\ncd \"$WORK\"\necho \"=== one 640x360 frame through phase3_render_probe.sh, gated by validate_render_frame.py ===\n\"\nmkdir -p \"$OUT/render\"\nrc=0\nUE_ROOT=\"$UE_ROOT\" PROJECT=\"$PROJECT\" OUT=\"$OUT/render\" RES=640x360 \\\n  bash ue5/tools/phase3_render_probe.sh || rc=$?\necho \"render probe exit: $rc\"\necho \"--- the RHI the editor actually used ---\"\ngrep -iE \"vulkan|rhi|device|lavapipe|llvmpipe\" \"$OUT/render/render.log\" 2>/dev/null | head -25 || true\necho \"--- the frame ---\"\nls -l \"$OUT/render/frame.png\" 2>&1 || true\nif [ -f \"$OUT/render/render-marker.json\" ]; then cat \"$OUT/render/render-marker.json\"; fi\nif [ \"$rc\" -eq 0 ]; then echo \"RENDER_PASS\"; else echo \"RENDER_FAIL rc=$rc\"; fi\nexit \"$rc\"\n"
+    - name: upload the frame
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: render-frame
+        path: /home/runner/smoke/render/frame.png
+        if-no-files-found: warn
+        retention-days: '3'
+    - name: render evidence in the log only
+      if: always()
+      run: 'set -uo pipefail
+
+        echo "=== render verdict ==="
+
+        if [ -f "$OUT/render/frame.png" ]; then echo "frame bytes: $(stat -c%s "$OUT/render/frame.png")"; fi
+
+        grep -E "RENDER_PASS|RENDER_FAIL|not blank|blank|NullRHI|nullrhi|PNG|exit" "$OUT/render/render.log" 2>/dev/null | tail -15 || true
+
+        echo "no source is uploaded from this repository"
+
+        '
