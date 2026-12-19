@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 3411cc59, stack v20, MoveAndStrike asserts possession instead of the disproved no-controller premise, verifier requires the new form, PROBES printed in the isolate step
+# dispatch-stamp: tree 1e574d01, stack v21, FullMatch fixture gives LastDefenseSeconds a positive value so the TimeLimit ending can fire, tick probe counts real ticks, movement probe prints mode/velocity/floor
 on:
   workflow_dispatch: null
   push:
@@ -144,7 +144,7 @@ jobs:
           if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); v=P; echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); v=F; echo "ISO   verdict: FAIL (test result)"; fi
         VC="$VC $v"; NAMES="$NAMES $T"
         if [ "$v" = F ]; then lastw=$(grep 'RLWORLD' "$LOG" 2>/dev/null | tail -1); if [ -n "$lastw" ]; then printf 'ISO %s worldfull=%s\n' "$T" "$lastw" >> "$ISO/verdicts.txt"; fi; fi
-        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch after:|movement: controller:' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
+        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch after:|movement: controller=' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
         echo "=== PROBES (printed here as well, because the separate verdicts step can exceed the log limit) ==="
