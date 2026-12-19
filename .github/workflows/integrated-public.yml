@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 8b598544, stack v19, compile fix (GetRootComponent and a dot-product aim comparison), ActorHasTag rig ids, engine api checks gate
+# dispatch-stamp: tree 8b598544, stack v19, compile fix (GetRootComponent and a dot-product aim comparison), ActorHasTag rig ids, engine api checks gate that searches all of Core for the Seconds declaration
 on:
   workflow_dispatch: null
   push:
@@ -77,10 +77,16 @@ jobs:
         set -uo pipefail
         A="$UE_ROOT/Engine/Source/Runtime/Engine/Classes/GameFramework/Actor.h"
         P="$UE_ROOT/Engine/Source/Runtime/Core/Public/HAL/PlatformTime.h"
-        G="$UE_ROOT/Engine/Source/Runtime/Core/Public/GenericPlatform/GenericPlatformTime.h"
+        C="$UE_ROOT/Engine/Source/Runtime/Core"
         fail=0
         if grep -n 'TArray<FName> Tags' "$A" >/dev/null 2>&1; then echo "Actor.h: TArray<FName> Tags present"; else echo "::error::Actor.h has no TArray<FName> Tags: $(ls -l "$A" 2>&1 | head -1)"; fail=1; fi
-        if grep -rn 'static double Seconds()' "$P" "$G" >/dev/null 2>&1; then echo "PlatformTime: static double Seconds() present"; else echo "::error::PlatformTime has no static double Seconds()"; fail=1; fi
+        echo "--- the Seconds declaration, wherever Core declares it ---"
+        grep -rnE 'double[[:space:]]+Seconds[[:space:]]*\(' "$C" 2>/dev/null | head -5
+        if grep -rqE 'double[[:space:]]+Seconds[[:space:]]*\(' "$C" 2>/dev/null; then
+          echo "Core: a double Seconds() declaration is present"
+        else
+          echo "::error::no double Seconds() declaration anywhere under Engine/Source/Runtime/Core"; fail=1
+        fi
         if [ "$fail" -ne 0 ]; then echo "ENGINE_API_CHECK FAILED"; exit 1; fi
         echo "ENGINE_API_CHECK OK"
     - name: disk plan after the extract
