@@ -22,6 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: reassemble and encrypt the stack
         env:
           CI_STACK_0: ${{ secrets.CI_STACK_0 }}
