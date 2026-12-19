@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree c1cca6a7, stack v13, diagnostic run: ISO14/PHASE14 annotation, verdicts file, harness lines, final flush
+# dispatch-stamp: tree 29c01dd9, stack v14, world instrumentation; ISO14 annotation with counts, verdicts file with fail text, RLWORLD lines and crash dir
 on:
   workflow_dispatch: null
   push:
@@ -109,12 +109,16 @@ jobs:
           grep -m2 -E 'Assertion failed|Critical error|Fatal error|Signal 11|LowLevelFatalError' "$LOG" | cut -c1-220 | sed 's/^/ISO   why: /'
           grep -m3 '^RLTEST_STEP' "$LOG" | cut -c1-200 | sed 's/^/ISO   step: /'
           grep -m3 -E 'Result=\{Fail|LogAutomationController: Error' "$LOG" | cut -c1-240 | sed 's/^/ISO   fail: /'
+          FAILLINE=$(grep -m1 -E 'LogAutomationController: Error|Result=\{Fail' "$LOG" 2>/dev/null | cut -c1-300)
+          if [ -n "$FAILLINE" ]; then printf 'ISO %s fail=%s\n' "$T" "$FAILLINE" >> "$ISO/verdicts.txt"; fi
           grep -m4 'RLWORLD' "$LOG" | cut -c1-300 | sed 's/^/ISO   world: /'
+          grep -m6 'RLWORLD' "$LOG" | cut -c1-400 | sed "s|^|ISO $T world=|" >> "$ISO/verdicts.txt"
           if [ -d "$WORK/ue5/Saved/Crashes" ]; then
             nd=$(find "$WORK/ue5/Saved/Crashes" -maxdepth 1 -mindepth 1 -newer "$mark" -type d 2>/dev/null | head -1)
             if [ -n "$nd" ]; then
               crashed=$((crashed+1))
               echo "ISO   crash dir: $(basename "$nd")"
+              printf 'ISO %s crash=%s\n' "$T" "$(basename "$nd")" >> "$ISO/verdicts.txt"
               if [ -f "$nd/Diagnostics.txt" ]; then head -40 "$nd/Diagnostics.txt" | cut -c1-220 | sed 's/^/ISO   diag: /'; fi
             fi
           fi
@@ -125,7 +129,8 @@ jobs:
         echo "--- verdict order (the compact line follows this order) ---"
         printf '%s\n' $NAMES
         echo "ISO14$VC"
-        echo "::error::ISO14$VC"
+        echo "ISO14$VC crashed=$crashed passed=$passed failed=$failed"
+        echo "::error::ISO14$VC crashed=$crashed passed=$passed failed=$failed"
         echo "verdicts file: $ISO/verdicts.txt"
         echo "ISOLATION SUMMARY (test results; editor exit code is not a pass signal): passed=$passed failed=$failed crashed=$crashed skipped=$skipped of 14"
         exit 0
