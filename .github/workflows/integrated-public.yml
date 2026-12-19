@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree b4b9f9e7, stack v17, fullmatch tick probe with explicit_advance and RigId tags on every rig actor; probe lines lead the verdicts log
+# dispatch-stamp: tree 8b598544, stack v19, compile fix (GetRootComponent and a dot-product aim comparison), ActorHasTag rig ids, engine api checks gate
 on:
   workflow_dispatch: null
   push:
@@ -72,6 +72,17 @@ jobs:
       env:
         UE_ZIP_URL: ${{ secrets.UE_ZIP_URL }}
       run: "set -euo pipefail\ntest -n \"$UE_ZIP_URL\" || { echo \"::error::UE_ZIP_URL secret is not set\"; exit 1; }\numask 077\nprintf 'url = \"%s\"\\n' \"$UE_ZIP_URL\" > \"$RUNNER_TEMP/ue.curlrc\"\nskip_args=()\ntree=$(cat \"$OUT/manifest/tree-choice.txt\")\necho \"tree: $tree\"\nif [ \"$tree\" != \"full\" ]; then\n  for p in $UE_SKIP_PREFIXES; do skip_args+=(--skip-prefix \"$p\"); done\n  echo \"reduced tree: omitting $UE_SKIP_PREFIXES\"\nfi\nrc=0\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/ue_stream_extract3.py --url-file \"$RUNNER_TEMP/ue.curlrc\" \"$UE_ROOT\" \\\n    --min-free-gib 10 \"${skip_args[@]}\" --report \"$OUT/manifest/extract.json\" 2>&1 | tee \"$OUT/extract.log\" || rc=$?\necho \"extract exit: $rc\"\nif [ \"$rc\" -ne 0 ]; then\n  echo \"engine extract failed with exit $rc\"\n  grep -E '^(FAILED members|REFUSED unsafe members|not enough space|archive bytes|members:)' \"$OUT/extract.log\" || true\n  awk '/^(FAILED members|REFUSED unsafe members):/ {print; n=0; inb=1; next} inb && /^  / {if (n<20) print; n++; next} {inb=0}' \"$OUT/extract.log\" || true\n  rm -f \"$RUNNER_TEMP/ue.curlrc\"\n  exit \"$rc\"\nfi\nrm -f \"$RUNNER_TEMP/ue.curlrc\"\ndu -sb \"$UE_ROOT\" | tee \"$OUT/manifest/engine-bytes.txt\"\necho \"--- reduced tree must prove itself: ispc, clang, ld.lld executable and runnable ---\"\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/ue_stream_extract3.py --verify-only \"$UE_ROOT\" \\\n  --report \"$OUT/manifest/tools.txt\" | tee \"$OUT/tools.log\"\necho \"reduced engine tool gate: PASS\"\n"
+    - name: engine api checks
+      run: |
+        set -uo pipefail
+        A="$UE_ROOT/Engine/Source/Runtime/Engine/Classes/GameFramework/Actor.h"
+        P="$UE_ROOT/Engine/Source/Runtime/Core/Public/HAL/PlatformTime.h"
+        G="$UE_ROOT/Engine/Source/Runtime/Core/Public/GenericPlatform/GenericPlatformTime.h"
+        fail=0
+        if grep -n 'TArray<FName> Tags' "$A" >/dev/null 2>&1; then echo "Actor.h: TArray<FName> Tags present"; else echo "::error::Actor.h has no TArray<FName> Tags: $(ls -l "$A" 2>&1 | head -1)"; fail=1; fi
+        if grep -rn 'static double Seconds()' "$P" "$G" >/dev/null 2>&1; then echo "PlatformTime: static double Seconds() present"; else echo "::error::PlatformTime has no static double Seconds()"; fail=1; fi
+        if [ "$fail" -ne 0 ]; then echo "ENGINE_API_CHECK FAILED"; exit 1; fi
+        echo "ENGINE_API_CHECK OK"
     - name: disk plan after the extract
       run: "set -uo pipefail\ncat > ci-tools/plan-post.json <<'J'\n{\"margin_bytes\": 8589934592, \"stages\": [\n  {\"name\":\"cook-and-stage\",\"path\":\"/home/runner/proj\",\"bytes\":8000000000}]}\nJ\npython3 \"$GITHUB_WORKSPACE\"/ci-tools/check_disk.py --plan ci-tools/plan-post.json --json | tee \"$OUT/manifest/disk-post.json\"\necho \"=== engine access check: SetGameMode / CreateGameModeForURL (non-fatal, never gates the run) ===\"\nWH=\"$UE_ROOT/Engine/Source/Runtime/Engine/Classes/Engine/World.h\"\nGI=\"$UE_ROOT/Engine/Source/Runtime/Engine/Classes/Engine/GameInstance.h\"\nif [ -f \"$WH\" ]; then\n  echo \"--- World.h lines containing SetGameMode ---\"\n  grep -n \"SetGameMode\" \"$WH\" || echo \"no SetGameMode in World.h\"\n  ln=$(grep -n \"SetGameMode\" \"$WH\" | head -1 | cut -d: -f1)\n  if [ -n \"${ln:-}\" ]; then\n    echo \"--- World.h, five lines above the first SetGameMode (line $ln) through it ---\"\n    start=$(( ln > 6 ? ln - 5 : 1 ))\n    sed -n \"${start},${ln}p\" \"$WH\" || true\n  fi\nelse\n  echo \"World.h not found at $WH\"\nfi\nif [ -f \"$GI\" ]; then\n  echo \"--- GameInstance.h lines containing CreateGameModeForURL ---\"\n  grep -n \"CreateGameModeForURL\" \"$GI\" || echo \"no CreateGameModeForURL in GameInstance.h\"\nelse\n  echo \"GameInstance.h not found at $GI\"\nfi\ntrue\n"
     - name: phases
