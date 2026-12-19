@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 1e574d01, stack v21, FullMatch fixture gives LastDefenseSeconds a positive value so the TimeLimit ending can fire, tick probe counts real ticks, movement probe prints mode/velocity/floor
+# dispatch-stamp: tree 3b12c934, stack v22, same probes plus the CharacterMovementComponent include the compiler named; FullMatch fixture LastDefenseSeconds positive
 on:
   workflow_dispatch: null
   push:
