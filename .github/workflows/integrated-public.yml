@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree c1862c5a, stack v15, TestTrue value comparisons, pitch assertions; verdicts file with 900-char RLWORLD lines, 8 error lines, worldfull per failing test
+# dispatch-stamp: tree 9c2e2a42, stack v16, bRunPhysicsWithNoController and possession probe; verdicts file with err= and tail= lines, worldfull per failing test
 on:
   workflow_dispatch: null
   push:
