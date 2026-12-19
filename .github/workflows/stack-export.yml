@@ -16,7 +16,7 @@ name: stack-export
 on:
   workflow_dispatch: null
 permissions:
-  contents: read
+  contents: write
 jobs:
   export:
     runs-on: ubuntu-latest
@@ -56,6 +56,22 @@ jobs:
           enc_sha=$(sha256sum "$RUNNER_TEMP/ci-stack.tar.gz.enc" | cut -d' ' -f1)
           rm -rf "$tmp"
           echo "STACK_META entries=$entries plain_bytes=$plain_bytes plain_sha256=$plain_sha enc_bytes=$enc_bytes enc_sha256=$enc_sha cipher=aes-256-cbc-pbkdf2-600000"
+      - name: commit the encrypted stack to a branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          branch="stack-export/${GITHUB_RUN_ID}"
+          mkdir -p ci-export
+          cp "$RUNNER_TEMP/ci-stack.tar.gz.enc" "ci-export/ci-stack.tar.gz.enc"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add "ci-export/ci-stack.tar.gz.enc"
+          git commit -m "ci: encrypted stack export ${GITHUB_RUN_ID}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          echo "STACK_BRANCH ${branch}"
       - name: upload the encrypted stack
         uses: actions/upload-artifact@v4
         with:
