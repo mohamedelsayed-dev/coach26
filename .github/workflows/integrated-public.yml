@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 3b12c934, stack v22, same probes plus the CharacterMovementComponent include the compiler named; FullMatch fixture LastDefenseSeconds positive
+# dispatch-stamp: tree 1ac425c7, stack v24, tick plumbing and world clock probes, movement input vectors, fixture requires all ten ticks to land
 on:
   workflow_dispatch: null
   push:
@@ -144,7 +144,7 @@ jobs:
           if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); v=P; echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); v=F; echo "ISO   verdict: FAIL (test result)"; fi
         VC="$VC $v"; NAMES="$NAMES $T"
         if [ "$v" = F ]; then lastw=$(grep 'RLWORLD' "$LOG" 2>/dev/null | tail -1); if [ -n "$lastw" ]; then printf 'ISO %s worldfull=%s\n' "$T" "$lastw" >> "$ISO/verdicts.txt"; fi; fi
-        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch after:|movement: controller=' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
+        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch tick plumbing:|fullmatch world:|fullmatch after:|movement: controller=|movement tick plumbing:|movement input vectors:' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
         echo "=== PROBES (printed here as well, because the separate verdicts step can exceed the log limit) ==="
