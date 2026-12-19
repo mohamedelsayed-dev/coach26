@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 29c01dd9, stack v14, world instrumentation; verdicts file with 900-char RLWORLD lines, up to 8 error lines, uncut final world line per failing test
+# dispatch-stamp: tree c1862c5a, stack v15, TestTrue value comparisons, pitch assertions; verdicts file with 900-char RLWORLD lines, 8 error lines, worldfull per failing test
 on:
   workflow_dispatch: null
   push:
