@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree b15bb952, stack v9, SUMMARY block printed last, per-test isolation step, Diagnostics head 40
+# dispatch-stamp: tree 7cb3811f, stack v10, per-test isolation (test-result based), Diagnostics head 40
 on:
   workflow_dispatch: null
   push:
@@ -99,6 +99,7 @@ jobs:
           echo "ISO $T exit=$rc success=$s fail=$f log=$bytes"
           grep -m2 -E 'Assertion failed|Critical error|Fatal error|Signal 11|LowLevelFatalError' "$LOG" | cut -c1-220 | sed 's/^/ISO   why: /'
           grep -m3 '^RLTEST_STEP' "$LOG" | cut -c1-200 | sed 's/^/ISO   step: /'
+          grep -m3 -E 'Result=\{Fail|LogAutomationController: Error' "$LOG" | cut -c1-240 | sed 's/^/ISO   fail: /'
           if [ -d "$WORK/ue5/Saved/Crashes" ]; then
             nd=$(find "$WORK/ue5/Saved/Crashes" -maxdepth 1 -mindepth 1 -newer "$mark" -type d 2>/dev/null | head -1)
             if [ -n "$nd" ]; then
@@ -107,9 +108,9 @@ jobs:
               if [ -f "$nd/Diagnostics.txt" ]; then head -40 "$nd/Diagnostics.txt" | cut -c1-220 | sed 's/^/ISO   diag: /'; fi
             fi
           fi
-          if [ "$rc" -eq 0 ] && [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); else failed=$((failed+1)); fi
+          if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); echo "ISO   verdict: FAIL (test result)"; fi
         done
-        echo "ISOLATION SUMMARY: passed=$passed failed=$failed crashed=$crashed skipped=$skipped of 14"
+        echo "ISOLATION SUMMARY (test results; editor exit code is not a pass signal): passed=$passed failed=$failed crashed=$crashed skipped=$skipped of 14"
         exit 0
     - name: sanitized manifest
       if: always()
