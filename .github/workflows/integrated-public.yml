@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 8b598544, stack v19, compile fix (GetRootComponent and a dot-product aim comparison), ActorHasTag rig ids, engine api checks gate that searches all of Core for the Seconds declaration
+# dispatch-stamp: tree 3411cc59, stack v20, MoveAndStrike asserts possession instead of the disproved no-controller premise, verifier requires the new form, PROBES printed in the isolate step
 on:
   workflow_dispatch: null
   push:
@@ -147,6 +147,8 @@ jobs:
         grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch after:|movement: controller:' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
+        echo "=== PROBES (printed here as well, because the separate verdicts step can exceed the log limit) ==="
+        if [ -f "$ISO/verdicts.txt" ]; then grep -h 'probe=' "$ISO/verdicts.txt" | head -40; fi
         echo "--- verdict order (the compact line follows this order) ---"
         printf '%s\n' $NAMES
         echo "ISO14$VC"
