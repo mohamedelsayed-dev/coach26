@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 1ac425c7, stack v24, tick plumbing and world clock probes, movement input vectors, fixture requires all ten ticks to land
+# dispatch-stamp: tree 1ac425c7 as held in CI_STACK_0..6 (not re-verified locally, no compiler has seen the added probe file), stack v24 unchanged, tick dispatch control (plain actor + plain component, entry-line instrument) and engine move-input gate probe
 on:
   workflow_dispatch: null
   push:
@@ -55,6 +55,20 @@ jobs:
       run: "set -euo pipefail\ngit clone --depth 1 --branch characters https://github.com/mohamedelsayed-dev/coach26.git \"$WORK\"\ncd \"$WORK\"\nhead=$(git rev-parse HEAD)\necho \"cloned HEAD $head\"\nif [ \"$head\" != \"80b7a15c2116b595b09f949d425834c4cdb1431e\" ]; then\n  echo \"::error::baseline moved: characters is $head, the stack was cut against 80b7a15c2116b595b09f949d425834c4cdb1431e\"\n  exit 1\nfi\ngit rev-parse HEAD | tee \"$OUT/manifest/base-commit.txt\"\n"
     - name: apply the stack quietly
       run: "set -uo pipefail\ncd \"$WORK\"\nn=0\nfor p in \"$GITHUB_WORKSPACE\"/ci-tools/stack/*.patch; do\n  n=$((n + 1))\n  base=$(basename \"$p\")\n  if out=$(git apply \"$p\" 2>&1); then\n    echo \"applied patch $n\"\n  else\n    echo \"::error::patch $n did not apply: $base\"\n    echo \"::error::git said: $(echo \"$out\" | head -3 | tr '\\n' ' ')\"\n    echo \"--- git output ---\"\n    echo \"$out\" | head -20\n    exit 2\n  fi\ndone\necho \"patches applied: $n\"\ngit status --porcelain | wc -l | tee \"$OUT/manifest/changed-files.txt\"\n"
+    - name: place the tick probe
+      env:
+        RL_TICK_PROBE_B64: ${{ secrets.RL_TICK_PROBE_B64 }}
+      run: |
+        set -euo pipefail
+        test -n "${RL_TICK_PROBE_B64:-}" || { echo "::error::RL_TICK_PROBE_B64 is not set"; exit 1; }
+        printf '%s' "$RL_TICK_PROBE_B64" | base64 -d > "$RUNNER_TEMP/probe.tar.gz"
+        tar -xzf "$RUNNER_TEMP/probe.tar.gz" -C "$WORK/ue5/Source/RematchLike"
+        rm -f "$RUNNER_TEMP/probe.tar.gz"
+        for f in RLTickProbe.h RLTickProbe.cpp; do
+          test -s "$WORK/ue5/Source/RematchLike/$f" || { echo "::error::$f did not land"; exit 1; }
+        done
+        echo "probe UCLASS count: $(grep -c 'UCLASS' "$WORK/ue5/Source/RematchLike/RLTickProbe.h")"
+        ls -l "$WORK/ue5/Source/RematchLike/RLTickProbe.h" "$WORK/ue5/Source/RematchLike/RLTickProbe.cpp"
     - name: offline source checks
       run: |
         set -uo pipefail
@@ -102,7 +116,7 @@ jobs:
         EDITOR="$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
         echo "=== ISOLATION: one editor process per test ==="
         if [ ! -x "$EDITOR" ]; then echo "ISOLATION SUMMARY: editor missing, nothing to isolate"; exit 0; fi
-        TESTS="Rematch.Actions.ShootPowerCurve Rematch.Integrated.CareerSaveLoad Rematch.Integrated.FullMatch Rematch.Integrated.MoveAndStrike Rematch.Match.ClockAndPhases Rematch.Match.EndConditions Rematch.Match.FullMatchSequence Rematch.Match.GoalSequence Rematch.Match.HandoffAfterFullTime Rematch.Match.PostZeroGoalWithTimer Rematch.Match.TimeoutEndsMatch Rematch.Preflight.LightingInventory Rematch.Preflight.PlayerBody Rematch.Stamina.DrainAndRecover"
+        TESTS="Rematch.Actions.ShootPowerCurve Rematch.Integrated.CareerSaveLoad Rematch.Integrated.FullMatch Rematch.Integrated.MoveAndStrike Rematch.Match.ClockAndPhases Rematch.Match.EndConditions Rematch.Match.FullMatchSequence Rematch.Match.GoalSequence Rematch.Match.HandoffAfterFullTime Rematch.Match.PostZeroGoalWithTimer Rematch.Match.TimeoutEndsMatch Rematch.Preflight.LightingInventory Rematch.Preflight.PlayerBody Rematch.Stamina.DrainAndRecover Rematch.Probe.TickDispatch Rematch.Probe.MoveInput"
         echo "ISO tests: $(printf '%s\n' $TESTS | grep -c .)"
         passed=0; failed=0; crashed=0; skipped=0; T0=$(date +%s); VC=""; NAMES=""
         for T in $TESTS; do
@@ -144,26 +158,27 @@ jobs:
           if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); v=P; echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); v=F; echo "ISO   verdict: FAIL (test result)"; fi
         VC="$VC $v"; NAMES="$NAMES $T"
         if [ "$v" = F ]; then lastw=$(grep 'RLWORLD' "$LOG" 2>/dev/null | tail -1); if [ -n "$lastw" ]; then printf 'ISO %s worldfull=%s\n' "$T" "$lastw" >> "$ISO/verdicts.txt"; fi; fi
-        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch tick plumbing:|fullmatch world:|fullmatch after:|movement: controller=|movement tick plumbing:|movement input vectors:' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
+        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch tick plumbing:|fullmatch world:|fullmatch after:|movement: controller=|movement tick plumbing:|movement input vectors:|RLTICKPROBE:' "$LOG" 2>/dev/null | tail -40 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
         echo "=== PROBES (printed here as well, because the separate verdicts step can exceed the log limit) ==="
-        if [ -f "$ISO/verdicts.txt" ]; then grep -h 'probe=' "$ISO/verdicts.txt" | head -40; fi
+        if [ -f "$ISO/verdicts.txt" ]; then grep -h 'probe=' "$ISO/verdicts.txt" | head -60; fi
         echo "--- verdict order (the compact line follows this order) ---"
         printf '%s\n' $NAMES
-        echo "ISO14$VC"
-        echo "ISO14$VC crashed=$crashed passed=$passed failed=$failed"
-        echo "::error::ISO14$VC crashed=$crashed passed=$passed failed=$failed"
+        NTESTS=$((passed+failed+skipped))
+        echo "ISO$NTESTS$VC"
+        echo "ISO$NTESTS$VC crashed=$crashed passed=$passed failed=$failed"
+        echo "::error::ISO$NTESTS$VC crashed=$crashed passed=$passed failed=$failed"
         echo "verdicts file: $ISO/verdicts.txt"
         echo "::error::VERDICTS $(grep -E 'verdict=|err=' "$ISO/verdicts.txt" 2>/dev/null | head -12 | cut -c1-110 | tr '\n' '|')"
-        echo "ISOLATION SUMMARY (test results; editor exit code is not a pass signal): passed=$passed failed=$failed crashed=$crashed skipped=$skipped of 14"
+        echo "ISOLATION SUMMARY (test results; editor exit code is not a pass signal): passed=$passed failed=$failed crashed=$crashed skipped=$skipped of $NTESTS"
         exit 0
     - name: isolation verdicts
       if: always()
       run: |
         set +e
         echo "=== ISOLATION VERDICTS (its own small log, so truncation cannot hide them) ==="
-        if [ -f "$OUT/iso/verdicts.txt" ]; then echo "=== PROBES (the instrumented lines, ahead of everything else) ==="; grep -h 'probe=' "$OUT/iso/verdicts.txt" | head -40; echo "=== VERDICTS ==="; cat "$OUT/iso/verdicts.txt"; else echo "no verdicts file: the isolation step produced nothing"; fi
+        if [ -f "$OUT/iso/verdicts.txt" ]; then echo "=== PROBES (the instrumented lines, ahead of everything else) ==="; grep -h 'probe=' "$OUT/iso/verdicts.txt" | head -60; echo "=== VERDICTS ==="; cat "$OUT/iso/verdicts.txt"; else echo "no verdicts file: the isolation step produced nothing"; fi
     - name: sanitized manifest
       if: always()
       run: "set -uo pipefail\nfor f in extract phases android; do\n  if [ -f \"$OUT/$f.log\" ]; then\n    python3 \"$GITHUB_WORKSPACE\"/ci-tools/sanitize_stage.py \\\n      --log \"$OUT/$f.log\" --stage \"$f\" --verdict see-manifest --exit-code 0 \\\n      --out \"$OUT/manifest/$f.json\" || { echo \"::error::sanitize failed for $f\"; exit 1; }\n  else\n    echo \"::error::missing $f.log; the manifest would be incomplete\"; exit 1\n  fi\ndone\nls -l \"$OUT/manifest\" || true\n"
