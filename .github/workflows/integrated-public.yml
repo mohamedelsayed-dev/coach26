@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 32b982c8, stack v11, RLWORLD lines in SUMMARY and isolation, per-test isolation
+# dispatch-stamp: tree ebb1e68e, stack v12, offline source checks before the extract, RLWORLD lines, per-test isolation
 on:
   workflow_dispatch: null
   push:
@@ -55,6 +55,15 @@ jobs:
       run: "set -euo pipefail\ngit clone --depth 1 --branch characters https://github.com/mohamedelsayed-dev/coach26.git \"$WORK\"\ncd \"$WORK\"\nhead=$(git rev-parse HEAD)\necho \"cloned HEAD $head\"\nif [ \"$head\" != \"80b7a15c2116b595b09f949d425834c4cdb1431e\" ]; then\n  echo \"::error::baseline moved: characters is $head, the stack was cut against 80b7a15c2116b595b09f949d425834c4cdb1431e\"\n  exit 1\nfi\ngit rev-parse HEAD | tee \"$OUT/manifest/base-commit.txt\"\n"
     - name: apply the stack quietly
       run: "set -uo pipefail\ncd \"$WORK\"\nn=0\nfor p in \"$GITHUB_WORKSPACE\"/ci-tools/stack/*.patch; do\n  n=$((n + 1))\n  base=$(basename \"$p\")\n  if out=$(git apply \"$p\" 2>&1); then\n    echo \"applied patch $n\"\n  else\n    echo \"::error::patch $n did not apply: $base\"\n    echo \"::error::git said: $(echo \"$out\" | head -3 | tr '\\n' ' ')\"\n    echo \"--- git output ---\"\n    echo \"$out\" | head -20\n    exit 2\n  fi\ndone\necho \"patches applied: $n\"\ngit status --porcelain | wc -l | tee \"$OUT/manifest/changed-files.txt\"\n"
+    - name: offline source checks
+      run: |
+        set -uo pipefail
+        cd "$WORK"
+        echo "=== offline source checks: these fail in seconds, before the nineteen-minute extract ==="
+        python3 ue5/tools/verify_loop_breaks.py --self-test || { echo "::error::loop sweep self-test failed"; exit 1; }
+        python3 ue5/tools/verify_loop_breaks.py || { echo "::error::loop sweep found a loop whose increment cannot run"; exit 1; }
+        python3 ue5/tools/verify_standalone_compile.py || { echo "::error::standalone compile check failed"; exit 1; }
+        echo "OFFLINE_CHECKS_OK"
     - name: pinned android toolchain
       env:
         ANDROID_HOME: /home/runner/android-sdk
