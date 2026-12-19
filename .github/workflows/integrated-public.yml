@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 9c2e2a42, stack v16, bRunPhysicsWithNoController and possession probe; verdicts file with err= and tail= lines, worldfull per failing test
+# dispatch-stamp: tree b4b9f9e7, stack v17, fullmatch tick probe with explicit_advance and RigId tags on every rig actor; probe lines lead the verdicts log
 on:
   workflow_dispatch: null
   push:
@@ -127,6 +127,7 @@ jobs:
           if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); v=P; echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); v=F; echo "ISO   verdict: FAIL (test result)"; fi
         VC="$VC $v"; NAMES="$NAMES $T"
         if [ "$v" = F ]; then lastw=$(grep 'RLWORLD' "$LOG" 2>/dev/null | tail -1); if [ -n "$lastw" ]; then printf 'ISO %s worldfull=%s\n' "$T" "$lastw" >> "$ISO/verdicts.txt"; fi; fi
+        grep -E 'fullmatch before:|fullmatch component:|fullmatch tick probe:|fullmatch after:|movement: controller:' "$LOG" 2>/dev/null | tail -8 | cut -c1-700 | while IFS= read -r pl; do printf 'ISO %s probe=%s\n' "$T" "$pl" >> "$ISO/verdicts.txt"; done
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
         echo "--- verdict order (the compact line follows this order) ---"
@@ -143,7 +144,7 @@ jobs:
       run: |
         set +e
         echo "=== ISOLATION VERDICTS (its own small log, so truncation cannot hide them) ==="
-        if [ -f "$OUT/iso/verdicts.txt" ]; then cat "$OUT/iso/verdicts.txt"; else echo "no verdicts file: the isolation step produced nothing"; fi
+        if [ -f "$OUT/iso/verdicts.txt" ]; then echo "=== PROBES (the instrumented lines, ahead of everything else) ==="; grep -h 'probe=' "$OUT/iso/verdicts.txt" | head -40; echo "=== VERDICTS ==="; cat "$OUT/iso/verdicts.txt"; else echo "no verdicts file: the isolation step produced nothing"; fi
     - name: sanitized manifest
       if: always()
       run: "set -uo pipefail\nfor f in extract phases android; do\n  if [ -f \"$OUT/$f.log\" ]; then\n    python3 \"$GITHUB_WORKSPACE\"/ci-tools/sanitize_stage.py \\\n      --log \"$OUT/$f.log\" --stage \"$f\" --verdict see-manifest --exit-code 0 \\\n      --out \"$OUT/manifest/$f.json\" || { echo \"::error::sanitize failed for $f\"; exit 1; }\n  else\n    echo \"::error::missing $f.log; the manifest would be incomplete\"; exit 1\n  fi\ndone\nls -l \"$OUT/manifest\" || true\n"
