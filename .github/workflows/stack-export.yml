@@ -1,0 +1,65 @@
+# stack-export-encrypted.yml
+# Recovers the assembled stack from CI_STACK_0..6 as an ENCRYPTED artifact on a PUBLIC repository.
+# Nothing of the plaintext is printed, uploaded or named. The log carries sizes and hashes only.
+#
+# ============================ SECURITY NOTICE ============================
+# ANY EDIT TO THIS FILE IS A SECURITY CHANGE.
+# No step in this workflow may ever echo the environment, run with set -x, print a variable
+# that came from a secret, or transform the passphrase in any way (base64, hex, hash, substring).
+# GitHub's log masking replaces the exact secret string and nothing else, so a transformed copy
+# would be published to a world-readable log. The passphrase is referenced in exactly one place,
+# the env block of the step below. Keep it that way.
+# ========================================================================
+#
+# Dispatch by hand. Nothing here runs on push. There is no private-repository guard, by design.
+name: stack-export
+on:
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: reassemble and encrypt the stack
+        env:
+          CI_STACK_0: ${{ secrets.CI_STACK_0 }}
+          CI_STACK_1: ${{ secrets.CI_STACK_1 }}
+          CI_STACK_2: ${{ secrets.CI_STACK_2 }}
+          CI_STACK_3: ${{ secrets.CI_STACK_3 }}
+          CI_STACK_4: ${{ secrets.CI_STACK_4 }}
+          CI_STACK_5: ${{ secrets.CI_STACK_5 }}
+          CI_STACK_6: ${{ secrets.CI_STACK_6 }}
+          STACK_PASSPHRASE: ${{ secrets.STACK_EXPORT_PASSPHRASE }}
+        run: |
+          set +x
+          set -euo pipefail
+          test -n "${STACK_PASSPHRASE:-}" || { echo "::error::STACK_EXPORT_PASSPHRASE is not set"; exit 1; }
+          tmp="$RUNNER_TEMP/export"; mkdir -p "$tmp"
+          for i in 0 1 2 3 4 5 6; do
+            name="CI_STACK_$i"
+            test -n "${!name}" || { echo "::error::$name is empty"; exit 1; }
+            printf '%s' "${!name}" >> "$tmp/ci.b64"
+          done
+          base64 -d "$tmp/ci.b64" > "$tmp/ci-stack.tar.gz"
+          entries=$(tar tzf "$tmp/ci-stack.tar.gz" | wc -l)
+          plain_bytes=$(stat -c%s "$tmp/ci-stack.tar.gz")
+          plain_sha=$(sha256sum "$tmp/ci-stack.tar.gz" | cut -d' ' -f1)
+          # -pass env: keeps the passphrase out of argv, so it never shows in ps or in an error
+          # message that prints the command line. 600000 PBKDF2 iterations because openssl 3
+          # defaults to 10000 when -pbkdf2 is given without -iter.
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt \
+            -pass env:STACK_PASSPHRASE \
+            -in "$tmp/ci-stack.tar.gz" -out "$RUNNER_TEMP/ci-stack.tar.gz.enc"
+          enc_bytes=$(stat -c%s "$RUNNER_TEMP/ci-stack.tar.gz.enc")
+          enc_sha=$(sha256sum "$RUNNER_TEMP/ci-stack.tar.gz.enc" | cut -d' ' -f1)
+          rm -rf "$tmp"
+          echo "STACK_META entries=$entries plain_bytes=$plain_bytes plain_sha256=$plain_sha enc_bytes=$enc_bytes enc_sha256=$enc_sha cipher=aes-256-cbc-pbkdf2-600000"
+      - name: upload the encrypted stack
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-stack-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/ci-stack.tar.gz.enc
+          if-no-files-found: error
+          retention-days: 1
