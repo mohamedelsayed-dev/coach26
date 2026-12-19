@@ -1,5 +1,5 @@
 name: integrated-public
-# dispatch-stamp: tree 29c01dd9, stack v14, world instrumentation; ISO14 annotation with counts, verdicts file with fail text, RLWORLD lines and crash dir
+# dispatch-stamp: tree 29c01dd9, stack v14, world instrumentation; verdicts file with 900-char RLWORLD lines, up to 8 error lines, uncut final world line per failing test
 on:
   workflow_dispatch: null
   push:
@@ -111,8 +111,9 @@ jobs:
           grep -m3 -E 'Result=\{Fail|LogAutomationController: Error' "$LOG" | cut -c1-240 | sed 's/^/ISO   fail: /'
           FAILLINE=$(grep -m1 -E 'LogAutomationController: Error|Result=\{Fail' "$LOG" 2>/dev/null | cut -c1-300)
           if [ -n "$FAILLINE" ]; then printf 'ISO %s fail=%s\n' "$T" "$FAILLINE" >> "$ISO/verdicts.txt"; fi
+          grep -m8 -E 'Error: Expected|Error: Test Completed|Error: |Warning:' "$LOG" 2>/dev/null | cut -c1-600 | while IFS= read -r el; do printf 'ISO %s err=%s\n' "$T" "$el" >> "$ISO/verdicts.txt"; done
           grep -m4 'RLWORLD' "$LOG" | cut -c1-300 | sed 's/^/ISO   world: /'
-          grep -m6 'RLWORLD' "$LOG" | cut -c1-400 | sed "s|^|ISO $T world=|" >> "$ISO/verdicts.txt"
+          grep -m6 'RLWORLD' "$LOG" | cut -c1-900 | sed "s|^|ISO $T world=|" >> "$ISO/verdicts.txt"
           if [ -d "$WORK/ue5/Saved/Crashes" ]; then
             nd=$(find "$WORK/ue5/Saved/Crashes" -maxdepth 1 -mindepth 1 -newer "$mark" -type d 2>/dev/null | head -1)
             if [ -n "$nd" ]; then
@@ -124,6 +125,7 @@ jobs:
           fi
           if [ "$f" -eq 0 ] && [ "$s" -ge 1 ]; then passed=$((passed+1)); v=P; echo "ISO   verdict: PASS (test result; editor exit $rc ignored)"; else failed=$((failed+1)); v=F; echo "ISO   verdict: FAIL (test result)"; fi
         VC="$VC $v"; NAMES="$NAMES $T"
+        if [ "$v" = F ]; then lastw=$(grep 'RLWORLD' "$LOG" 2>/dev/null | tail -1); if [ -n "$lastw" ]; then printf 'ISO %s worldfull=%s\n' "$T" "$lastw" >> "$ISO/verdicts.txt"; fi; fi
         printf 'ISO %s exit=%s success=%s fail=%s verdict=%s\n' "$T" "$rc" "$s" "$f" "$v" >> "$ISO/verdicts.txt"
         done
         echo "--- verdict order (the compact line follows this order) ---"
@@ -132,6 +134,7 @@ jobs:
         echo "ISO14$VC crashed=$crashed passed=$passed failed=$failed"
         echo "::error::ISO14$VC crashed=$crashed passed=$passed failed=$failed"
         echo "verdicts file: $ISO/verdicts.txt"
+        echo "::error::VERDICTS $(head -c 900 "$ISO/verdicts.txt" 2>/dev/null | tr '\n' '|')"
         echo "ISOLATION SUMMARY (test results; editor exit code is not a pass signal): passed=$passed failed=$failed crashed=$crashed skipped=$skipped of 14"
         exit 0
     - name: isolation verdicts
